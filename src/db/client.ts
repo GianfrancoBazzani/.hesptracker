@@ -16,7 +16,7 @@ import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 export type Db = BaseSQLiteDatabase<"async", ResultSet>;
 
 const OUTER_QUERY_IN_TRANSACTION =
-  "A query used the database outside its open transaction. Inside inTransaction, use the handle `tx` that it gives.";
+  "A query used the database outside its open transaction. Inside a transaction, use the handle `tx` that it gives.";
 
 // The calls of the sqlite client are synchronous, thus two connections of one process to one file
 // cannot wait for each other: a write while a transaction of the other connection is open fails at
@@ -24,7 +24,7 @@ const OUTER_QUERY_IN_TRANSACTION =
 // A transaction holds the gate until it commits or rolls back.
 class Gate {
   private tail: Promise<void> = Promise.resolve();
-  // Set while a function of inTransaction runs, so that a query on the outer Db fails fast.
+  // Set while the function of a transaction runs, so that a query on the outer Db fails fast.
   readonly transactionScope = new AsyncLocalStorage<true>();
 
   // Waits for the operations before it, then gives the function that opens the gate again.
@@ -167,24 +167,23 @@ class GatedTransaction implements Transaction {
   }
 }
 
-const gates = new WeakMap<Db, Gate>();
-
 // One Db for each database. For a local file, the foreign keys are on for each operation, on
 // each connection (spec 6.1). For a remote database, the server decides; no rule depends on a FK.
 export function createDb(url: string, authToken?: string): Db {
   const gate = new Gate();
   const prepare = url.startsWith("file:") ? "PRAGMA foreign_keys = ON" : null;
   const client = new GatedClient(createClient({ url, authToken }), gate, prepare);
-  const db: Db = drizzle({ client });
-  gates.set(db, gate);
+  const db = drizzle({ client });
+  // Each transaction of this Db, also one of db.transaction, runs its function in the scope of the
+  // gate, so that a query on the outer Db inside it fails fast. Without the scope it waits for the
+  // gate that its own transaction holds, and every later query of the process waits too.
+  const open = db.transaction.bind(db);
+  db.transaction = (fn, config) => open((tx) => gate.transactionScope.run(true, () => fn(tx)), config);
   return db;
 }
 
-// Runs fn in one transaction. A write of more than one record uses it. Always open a
-// transaction with this function, not with db.transaction, so that a query on the outer Db
-// inside fn fails fast. Given a transaction handle, fn gets a savepoint of that transaction.
-export async function inTransaction<T>(db: Db, fn: (tx: Db) => Promise<T>): Promise<T> {
-  const gate = gates.get(db);
-  if (!gate) return db.transaction((tx) => fn(tx));
-  return db.transaction((tx) => gate.transactionScope.run(true, () => fn(tx)));
+// Runs fn in one transaction. A write of more than one record uses it. Given a transaction
+// handle, fn gets a savepoint of that transaction.
+export function inTransaction<T>(db: Db, fn: (tx: Db) => Promise<T>): Promise<T> {
+  return db.transaction((tx) => fn(tx));
 }

@@ -3,6 +3,7 @@ import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { mcp } from "@better-auth/mcp";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
 import * as authSchema from "@/db/auth-schema";
 import { isAllowed } from "@/lib/allowlist";
@@ -20,8 +21,10 @@ export const auth = betterAuth({
   account: { modelName: "auth_account" },
   user: {
     additionalFields: {
-      // The GitHub login, for the allowlist. The user cannot change it.
-      githubLogin: { type: "string", required: false, input: false },
+      // The GitHub login, for the allowlist. Not `input: false`: Better Auth drops such a field from
+      // the GitHub profile (mapProfileToUser), and the allowlist hook then sees no login. Only the
+      // GitHub callback creates a user, and hooks.before refuses the field on /update-user.
+      githubLogin: { type: "string", required: false },
     },
   },
   socialProviders: {
@@ -41,6 +44,18 @@ export const auth = betterAuth({
         },
       },
     },
+  },
+  hooks: {
+    // The GitHub login comes from GitHub only. The user cannot change it.
+    before: createAuthMiddleware(async (ctx) => {
+      const body: unknown = ctx.body;
+      if (ctx.path === "/update-user" && typeof body === "object" && body !== null && "githubLogin" in body) {
+        throw new APIError("BAD_REQUEST", {
+          code: "GITHUB_LOGIN_READ_ONLY",
+          message: "The GitHub login comes from GitHub and cannot be changed.",
+        });
+      }
+    }),
   },
   rateLimit: {
     enabled: true,

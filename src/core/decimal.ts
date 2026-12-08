@@ -27,7 +27,7 @@ export function toAmount(d: Decimal): Amount {
 }
 
 // Gives the normalized amount, or null if the input is not a valid amount for the rule.
-// "positive" refuses zero (a quantity, a unit price); "nonNegative" accepts it (a fee).
+// "positive" refuses zero (a quantity); "nonNegative" accepts it (a unit price, a fee).
 export function parseAmount(text: unknown, rule: "positive" | "nonNegative"): Amount | null {
   if (typeof text !== "string" || !AMOUNT_TEXT.test(text)) return null;
   const value = D(text);

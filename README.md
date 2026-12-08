@@ -54,15 +54,23 @@ The code computes. It validates each field, finds possible duplicates, writes th
 2. The agent calls `search_assets` if it does not know the asset.
 3. The agent calls `add_operations` with the operations and a request id.
 4. The core validates all the operations.
-   - If one operation has an error, the core writes nothing and gives all the errors.
-   - If one operation has a warning, the core writes nothing and gives all the warnings. The agent tells the user. If the user accepts, the agent calls `add_operations` again with the same operations, the same request id, and the option to accept the warnings (`acceptWarnings`).
-5. If there is no error and no warning, or if the call accepts the warnings, the core writes the operations and one activity item, with the agent as the author, in one transaction.
-6. The human sees the change in the dashboard. The human can review it or undo it. An undo is a new activity item.
+   - If one operation has an error, the core writes nothing and gives all the errors, for example a sale of more than the held quantity. A call with an error gives no warning.
+   - Else, if one operation has a warning (a possible duplicate, or a unit price far from the market price of its day), the core writes nothing and gives all the warnings. The agent tells the user. If the user accepts, the agent calls `add_operations` again with the same operations, the same request id, and the option to accept the warnings (`acceptWarnings`). A warning stops only the first call: the second call writes.
+5. If there is no error and no warning, or if the call accepts the warnings, the core writes the operations and one activity item, with the agent as the author, in one transaction. If the agent repeats a call with the request id of a call that wrote, the core writes nothing again and gives the first result.
+6. A position has the provenance mark (`unreviewed`) if an operation of it that is not void comes from an activity item of an agent that the human has not reviewed. The mark goes away when the human opens the item: only the human reviews.
+7. The human can undo the item. Only the human undoes. The undo voids the operations that the item made active and that are active now, and restores the operations that the item voided and that are void now. The undo is a new activity item; the item that it undoes does not change.
 
 ### Stored and computed
 
 - Stored: the operations, the activity items, the agents, the accounts, the settings, and the prices. Each price has its source and its time.
-- Computed on each request: the positions, the totals, and the value series. They come from the operations and the stored prices.
+- Computed on each request: the positions, the totals, and the value series. They come from the operations that are not void and the stored prices. The cost method is the average cost.
+
+### Prices
+
+- A price comes from Kraken. A `MANUAL` asset has no price. A position with no price has no market value, and the totals say that they are incomplete.
+- A read of the portfolio or of a position updates the prices of the user first, if the price of the current UTC day of an open `KRAKEN` position is absent or older than 15 minutes. If Kraken fails, the read gives the stored prices.
+- A price is stale (`priceStale`) if it is the close of a past UTC day, or if it is older than 15 minutes. The read shows the stale price with its time; it does not invent a value.
+- The value series uses the stored prices only; it does not start a price update. A day with no close uses the most recent close before it. If an asset has no close on or before a day, the series is incomplete.
 
 ### Security, in short
 
@@ -79,11 +87,11 @@ The build has three parts, each with its own plan.
 
 | Part | Plan | State |
 | --- | --- | --- |
-| 1. Core and MCP server | [plan 1](docs/superpowers/plans/2026-12-08-hesptracker-1-core-mcp.md) | In progress. Built: the skeleton and CI, the environment check, the database and its queue, the auth with the allowlist and the Sign-in and Consent pages, the MCP route with a temporary `whoami` tool, the activity record, the settings and accounts, the Kraken price provider and the asset catalogue, the agent records. Next: the positions, the write of operations, the undo, the portfolio, the value series, the price job, the MCP tools, and the isolation tests. |
+| 1. Core and MCP server | [plan 1](docs/superpowers/plans/2026-12-08-hesptracker-1-core-mcp.md) | In progress. Built (Tasks 1 to 13): the skeleton and CI, the environment check, the database and its queue, the auth with the allowlist and the Sign-in and Consent pages, the MCP route with a temporary `whoami` tool, the activity record, the settings and accounts, the Kraken price provider and the asset catalogue, the agent records, the positions, the write of operations with its errors, warnings, and request ids, the void and the restore, the undo, the price update, the portfolio and position reads, the context, and the value series. Next: the price job route (Task 14), the MCP tools (Task 15), and the isolation and full-loop tests (Task 16). |
 | 2. Dashboard | [plan 2](docs/superpowers/plans/2026-12-08-hesptracker-2-dashboard.md) | Not started |
 | 3. Sync with Kraken | [plan 3](docs/superpowers/plans/2026-12-08-hesptracker-3-sync.md) | Not started |
 
-The MCP tools of the steps above (`get_context`, `search_assets`, `add_operations`) come with Task 15 of plan 1. The undo comes with Task 11.
+The core functions of the steps above are built. The MCP tools that call them (`get_context`, `search_assets`, `add_operations`) come with Task 15 of plan 1. The undo and the review are core functions; the dashboard buttons that call them come with plan 2.
 
 ## Reference apps
 

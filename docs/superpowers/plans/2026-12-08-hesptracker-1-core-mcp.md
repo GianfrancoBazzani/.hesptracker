@@ -807,12 +807,13 @@ Rules of `refreshPrices`:
 
 Rules of the reads:
 - If the row of the current day of an open `KRAKEN` position is absent or older than `PRICE_MAX_AGE_MS`, call `refreshPrices(deps, { userId })` first.
-- `price` is the row of the most recent day. `priceStale` is true if `priceAt` is older than `PRICE_MAX_AGE_MS` after the update.
+- `price` is the row of the most recent day. `priceStale` is true if the most recent row is a past UTC day, or if `priceAt` is older than `PRICE_MAX_AGE_MS` after the update (R27).
 - `marketValue = quantity × price`. `unrealized = marketValue − invested`. `weight = marketValue ÷ totals.marketValue × 100`.
 - `dayChange = quantity × (close of the current UTC day − close of the day before)`. `dayChangePct = dayChange ÷ (quantity × close of the day before) × 100`. If one of the two rows is absent, the two values are null.
 - A position with no price has null for `price`, `marketValue`, `weight`, `dayChange`, `dayChangePct`, and `unrealized`, and makes `totals.incomplete` true. A `MANUAL` asset has no price.
 - `totals.marketValue` and `totals.unrealized` add the positions with a price. `totals.dayChange` adds the positions with a day change. `totals.dayChangePct = totals.dayChange ÷ (the sum of quantity × close of the day before, for the same positions) × 100`, or null if that sum is 0. `totals.invested` adds the positions that the result holds. `totals.realized` adds all the assets of the user.
 - `unreviewed` is true if an operation of the asset that is not void has an activity item with the actor `AGENT` and no review time.
+- `byAccount` lists the accounts whose quantity is not 0, each with its `accountName` from the accounts of the user, sorted by account name, then by account id (R25).
 - `getPortfolio` gives the positions with a quantity above 0, and the positions with `historyIncomplete`. The sequence is the market value, the largest first; then the positions with no price, by symbol. `getPosition` gives a position also if its quantity is 0, and gives `NOT_FOUND` for an asset with no operation of the user.
 
 - [ ] **Step 1: Write the failing test.** The clock is at `2026-12-08T10:00:00Z`.
@@ -870,6 +871,7 @@ Rules:
 - If a day has no close for an asset, use the most recent close before that day. If no close is before that day, the asset adds nothing, and `incomplete` is true.
 - The last day is the current UTC day. `1W` is the last day and the 6 days before it, `1M` is 30 days, `1Y` is 365 days, `YTD` starts on 1 January, and `ALL` starts on the day of the first operation. A period does not start before the day of the first operation. With no operation, the result has no points and a null summary.
 - With `assetId`, the series holds only the operations of that asset.
+- `getValueSeries` reads the stored prices only. It does not call `refreshPrices` (R9).
 - `getValueSeries` adds to each point its `change` and `changePct` from the first point of the period, and adds the `summary`. `changePct` is null if the first value is 0. The dashboard uses these values, because a page does no arithmetic.
 
 - [ ] **Step 1: Write the failing test.**

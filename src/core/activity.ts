@@ -197,7 +197,8 @@ function hasUndo(item: ActivityPayload): item is UndoablePayload {
 // What the undo of the item changes now, from the current state of its operations: it voids the
 // operations that the item made active and that are active now, and restores the operations that
 // the item voided and that are void now. Null if the type has no undo. The undo and canUndo both use
-// this function, thus they always agree.
+// this function, thus they always agree. It is here, not in operations/undo.ts, to avoid an import
+// cycle: undo.ts imports activity.ts, and getActivityItem (canUndo) needs this function.
 export function pendingUndo<T extends { id: string; voidedAt: string | null }>(
   item: ActivityPayload,
   operations: T[],

@@ -77,6 +77,12 @@ export const auth = betterAuth({
       resource: MCP_RESOURCE,
       // Only a user grants access. A token of the grant client_credentials has no user.
       grantTypes: ["authorization_code", "refresh_token"],
+      // No user creates, changes, or deletes an OAuth client through the /oauth2/*-client endpoints
+      // (R33). Else a signed-in user could register a client named "Claude Code" with their own
+      // redirect URI, and get the token of a different user who allows it on the Consent page.
+      // An MCP client identifies itself with its metadata document (cimd below), which does not
+      // pass this check. Reading a client of the user (read, list) stays allowed.
+      clientPrivileges: ({ action }) => action === "read" || action === "list",
     }),
     // MCP clients identify themselves with a Client ID Metadata Document.
     cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),

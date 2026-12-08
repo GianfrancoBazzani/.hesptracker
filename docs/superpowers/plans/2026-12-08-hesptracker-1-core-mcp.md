@@ -267,6 +267,7 @@ Read the current documentation of Better Auth before you write this task: the pa
 - `oauthProviderAuthServerMetadata(auth)` makes the metadata route. The plugin serves the metadata of the protected resource.
 - The consent page calls `authClient.oauth2.consent({ accept: true | false })`.
 - Dynamic client registration is off by default. Enable `allowDynamicClientRegistration` only if a target agent needs it (Step 8).
+- No user creates, updates, or deletes an OAuth client through the `/oauth2/*-client` endpoints (R33, final review F4): the options of `mcp(...)` set `clientPrivileges` to allow only `read` and `list`. Without it, `assertClientPrivileges` of `@better-auth/oauth-provider` allows each action to any session, and a user could register a client with a forged name and their own redirect URI. A CIMD client does not pass this check. `tests/lib/auth-clients.test.ts` protects it.
 - PKCE is mandatory for the MCP clients (spec 10). Confirm that the configuration refuses an authorization request with no `code_challenge` of the method S256, and set the option if it is necessary.
 - `npx auth@latest generate` writes the Drizzle schema of the Better Auth tables.
 - MCP SDK v2: `createMcpHandler(factory, { responseMode: "json" })` from `@modelcontextprotocol/server` gives `{ fetch }`. The route calls `handler.fetch(request, { authInfo })`. A tool handler reads `ctx.http?.authInfo`.

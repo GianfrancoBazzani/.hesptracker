@@ -33,7 +33,7 @@ On top of the MCP server, .hespTracker includes a UI where you can create agents
 1. Install the dependencies: `pnpm install`.
 2. Make a GitHub OAuth app for the local run (GitHub > Settings > Developer settings > OAuth Apps). Homepage URL: `http://localhost:3000`. Authorization callback URL: `http://localhost:3000/api/auth/callback/github`.
 3. Copy `.env.example` to `.env.local`, and fill in each value. Each comment of the file says what the value is and how to make it. Never commit `.env.local`.
-4. Make the tables of the local database: `pnpm db:migrate`.
+4. Make the tables of the local database, and add its fixed data (the platform Kraken): `pnpm db:migrate`.
 5. Run the application: `pnpm dev`, then open `http://localhost:3000`.
 
 The server code checks the variables when it loads (`src/lib/env.ts`). If one is absent or invalid, it stops and names the variable, but never shows its value.
@@ -53,7 +53,7 @@ pnpm build       # the production build; it needs the variables of .env.example
 
 ```bash
 pnpm db:generate   # after a change of src/db/*schema.ts: write a new migration; commit it
-pnpm db:migrate    # apply the migrations to DATABASE_URL (it reads .env.local if it exists)
+pnpm db:migrate    # apply the migrations to DATABASE_URL, then the seed (it reads .env.local if it exists)
 ```
 
 The tables of Better Auth are in `src/db/auth-schema.ts`. The Better Auth CLI makes this file from `src/lib/auth.ts`. After a change of the auth configuration that adds a table or a field, run the CLI with the variables of `.env.local`, then `pnpm db:generate`:

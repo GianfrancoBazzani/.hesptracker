@@ -98,7 +98,7 @@ Use Node.js 22 (`.nvmrc`) and pnpm (the version of the field `packageManager` of
 | `pnpm lint` | Run ESLint, with the boundary rule of the core. |
 | `pnpm typecheck` | Run the type check (`tsc --noEmit`). |
 | `pnpm db:generate` | Write a new migration in `src/db/migrations/` from the Drizzle schema (`drizzle-kit generate`). Commit the migration. |
-| `pnpm db:migrate` | Apply the migrations of `src/db/migrations/` to `DATABASE_URL` (`drizzle-kit migrate`). It reads `.env.local` if it exists. |
+| `pnpm db:migrate` | Apply the migrations of `src/db/migrations/` to `DATABASE_URL`, then the seed (`tsx src/db/migrate.ts`). The seed adds the platform Kraken if it is absent. It reads `.env.local` if it exists. |
 
 Before each commit, run `pnpm lint`, `pnpm typecheck`, and `pnpm test`. CI also runs `pnpm build` with test values of the variables (`.github/workflows/ci.yml`).
 

@@ -619,6 +619,8 @@ expect(computePositions(shuffle(B))).toEqual(computePositions(B));              
 
 **Files:**
 - Create: `src/core/operations/validate.ts`, `src/core/operations/write.ts`, `src/core/operations/read.ts`, `src/core/operations/void.ts`, `src/db/queries/operation.ts`
+- Modify: `src/core/index.ts`: export the type `OperationInput` of the contract (defined in `src/core/operations/write.ts`).
+- Modify: `tests/helpers.ts`: delete the local `OperationInput` type (Task 4 put a copy there) and use `import type { Actor, AgentActor, Amount, Deps, OperationInput } from "@/core"`.
 - Test: `tests/core/writes.test.ts`, `tests/core/operations-read.test.ts`
 
 **Interfaces:**
@@ -723,7 +725,7 @@ expect((await listOperations(deps, human, { assetId: ethId })).operations.every(
 - [ ] **Step 2: Run the tests.** Expected: FAIL.
 - [ ] **Step 3: Implement the validation and `writeOperations`.** For the race of Review Focus 3: catch the unique error of (`agent_id`, `request_id`) and give the stored result.
 - [ ] **Step 4: Implement `voidOperation`, `restoreOperation`, and `listOperations`.** A void adds an `OPERATION_VOIDED` item with `voided: [id]`. A restore adds an `OPERATION_RESTORED` item with `activated: [id]`. Each is one transaction. The limit of `listOperations` is `PAGE_SIZE_DEFAULT`, with a maximum of `PAGE_SIZE_MAX`.
-- [ ] **Step 5: Run the tests.** Expected: PASS. Commit: `✨ feat: add the write path of the operations with its errors and warnings`.
+- [ ] **Step 5: Run the tests.** Expected: PASS. Check that `grep -n "type OperationInput" tests/` finds nothing: the helper `op` uses the type of the core. Commit: `✨ feat: add the write path of the operations with its errors and warnings`.
 
 ### Task 11: Undo
 

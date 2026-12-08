@@ -129,16 +129,19 @@ export async function writeOperations(
     else candidates.push({ index, op: parsed.operation, assetId: null, failed: false });
   });
 
-  const settings = await getSettingsRow(deps.db, userId);
+  // A first read of the base currency selects the operations that need the provider, and the
+  // currency of their prices. The transaction reads it again (R31).
+  const before = await getSettingsRow(deps.db, userId);
   const currencies = checkCurrencies(
     candidates.map((c) => ({ index: c.index, currency: c.op.currency })),
-    settings?.baseCurrency ?? null,
+    before?.baseCurrency ?? null,
   );
   for (const issue of currencies.issues) fail(candidates.find((c) => c.index === issue.index)!, issue.code, issue.message);
   const valid = () => candidates.filter((c) => !c.failed);
 
-  // 3. The KRAKEN assets, then the daily prices that the checks need. A KRAKEN asset and its
-  // prices are global, thus they stay if the call writes nothing.
+  // 3. The calls of the provider, before the transaction: the KRAKEN assets, then the daily prices
+  // that the checks need. A KRAKEN asset and its prices are global, thus they stay if the call
+  // writes nothing.
   const krakenIds = new Map<string, string | null>();
   for (const candidate of valid().filter((c) => c.op.asset.source === "KRAKEN")) {
     const symbol = candidate.op.asset.symbol;
@@ -162,86 +165,96 @@ export async function writeOperations(
   if (currencies.currency !== null)
     for (const [assetId, days] of daysOfAsset) await ensurePricesOfDays(deps, assetId, currencies.currency, days);
 
-  // 4. The other checks.
-  const accounts = new Map((await listAccountRows(deps.db, userId)).map((account) => [account.id, account.name]));
-  const newManual = await resolveManualAssets(deps, userId, candidates, fail);
-  const now = deps.now().getTime();
-  for (const candidate of candidates) {
-    if (!accounts.has(candidate.op.accountId))
-      fail(
-        candidate,
-        "ACCOUNT_NOT_FOUND",
-        `The account ${candidate.op.accountId} is not an account of the user. Call get_context to get the accounts, or create_account.`,
-      );
-    if (Date.parse(candidate.op.executedAt) > now)
-      fail(
-        candidate,
-        "DATE_IN_FUTURE",
-        `The time ${candidate.op.executedAt} is in the future. Call get_context to get the current time, and give the time of the execution.`,
-      );
-  }
-
-  // The held quantity and the duplicate compare with the stored operations that are not void and
-  // with the other operations of the call, as if they were stored (spec 7.3).
-  const withAsset = candidates.filter((c): c is Candidate & { assetId: string } => c.assetId !== null);
-  const stored: PositionInput[] = await listActiveOperationsOfAssets(deps.db, userId, [
-    ...new Set(withAsset.map((c) => c.assetId)),
-  ]);
-  const callInputs = new Map<Candidate, PositionInput>(
-    withAsset.map((c) => [
-      c,
-      {
-        assetId: c.assetId,
-        accountId: c.op.accountId,
-        type: c.op.type,
-        quantity: c.op.quantity,
-        unitPrice: c.op.unitPrice,
-        fee: c.op.fee,
-        executedAt: c.op.executedAt,
-      },
-    ]),
-  );
-  const all = [...stored, ...callInputs.values()];
-  const timeZone = settings?.timeZone ?? null;
-  for (const [candidate, operation] of callInputs) {
-    if (operation.type === "SELL") {
-      const message = sellExceedsHolding(operation, heldBeforeSale(operation, all));
-      if (message !== null) fail(candidate, "SELL_EXCEEDS_HOLDING", message);
-    }
-    const earlier = withAsset.filter((c) => c.index < candidate.index).map((c) => callInputs.get(c)!);
-    if ([...stored, ...earlier].some((other) => isPossibleDuplicate(other, operation, timeZone)))
-      warnings.push({
-        index: candidate.index,
-        code: "POSSIBLE_DUPLICATE",
-        message: duplicateMessage(localDay(operation.executedAt, timeZone)),
-      });
-    if (candidate.op.asset.source === "KRAKEN") {
-      const day = utcDay(operation.executedAt);
-      const close = (await getPriceRow(deps.db, operation.assetId, candidate.op.currency, day))?.close;
-      if (close !== undefined && isFarFromMarket(operation.unitPrice, close))
-        warnings.push({
-          index: candidate.index,
-          code: "PRICE_FAR_FROM_MARKET",
-          message: farFromMarketMessage(operation.unitPrice, close, candidate.op.currency, day),
-        });
-    }
-  }
-
-  // 5. A call of the agent with the same request id can have written after step 1, and the checks
-  // above then saw its operations (a false duplicate or sale error). All the queries of one Db run
-  // one at a time, so a write that the checks saw is found here; a later one makes the transaction
-  // below fail on the request id, and the catch gives its result.
-  if (actor.kind === "agent" && requestId !== null) {
-    const first = await storedResult(deps.db, actor, requestId);
-    if (first) return first;
-  }
-  // An error stops the call; a warning stops it unless the caller accepts the warnings.
-  if (errors.length > 0) return rejected(errors);
-  if (warnings.length > 0 && input.acceptWarnings !== true) return { status: "warnings", warnings: byIndex(warnings) };
-
-  // 6. One transaction: the new MANUAL assets, the item, the operations, and the base currency.
+  // 4 to 6 run in ONE transaction (R31): each check that reads the stored state, and the write. The
+  // Db queue runs the transactions of the process one after the other, and a remote database
+  // serializes its write transactions, thus two calls at the same time cannot mix the currencies,
+  // sell more than the held quantity, or miss a duplicate. No provider call runs in it.
   try {
-    const activityId = await inTransaction(deps.db, async (tx) => {
+    const outcome = await inTransaction(deps.db, async (tx): Promise<{ result: AddOperationsResult } | { activityId: string }> => {
+      // A call of the agent with the same request id can have written after step 1: its result.
+      if (actor.kind === "agent" && requestId !== null) {
+        const first = await storedResult(tx, actor, requestId);
+        if (first) return { result: first };
+      }
+
+      // 4. The checks. The base currency again: a different call can have set it after step 2.
+      const settings = await getSettingsRow(tx, userId);
+      const current = checkCurrencies(
+        valid().map((c) => ({ index: c.index, currency: c.op.currency })),
+        settings?.baseCurrency ?? null,
+      );
+      for (const issue of current.issues) fail(candidates.find((c) => c.index === issue.index)!, issue.code, issue.message);
+
+      const accounts = new Map((await listAccountRows(tx, userId)).map((account) => [account.id, account.name]));
+      const newManual = await resolveManualAssets(tx, userId, candidates, fail);
+      const now = deps.now().getTime();
+      for (const candidate of candidates) {
+        if (!accounts.has(candidate.op.accountId))
+          fail(
+            candidate,
+            "ACCOUNT_NOT_FOUND",
+            `The account ${candidate.op.accountId} is not an account of the user. Call get_context to get the accounts, or create_account.`,
+          );
+        if (Date.parse(candidate.op.executedAt) > now)
+          fail(
+            candidate,
+            "DATE_IN_FUTURE",
+            `The time ${candidate.op.executedAt} is in the future. Call get_context to get the current time, and give the time of the execution.`,
+          );
+      }
+
+      // The held quantity and the duplicate compare with the stored operations that are not void and
+      // with the other operations of the call, as if they were stored (spec 7.3).
+      const withAsset = candidates.filter((c): c is Candidate & { assetId: string } => c.assetId !== null);
+      const stored: PositionInput[] = await listActiveOperationsOfAssets(tx, userId, [
+        ...new Set(withAsset.map((c) => c.assetId)),
+      ]);
+      const callInputs = new Map<Candidate, PositionInput>(
+        withAsset.map((c) => [
+          c,
+          {
+            assetId: c.assetId,
+            accountId: c.op.accountId,
+            type: c.op.type,
+            quantity: c.op.quantity,
+            unitPrice: c.op.unitPrice,
+            fee: c.op.fee,
+            executedAt: c.op.executedAt,
+          },
+        ]),
+      );
+      const all = [...stored, ...callInputs.values()];
+      const timeZone = settings?.timeZone ?? null;
+      for (const [candidate, operation] of callInputs) {
+        if (operation.type === "SELL") {
+          const message = sellExceedsHolding(operation, heldBeforeSale(operation, all));
+          if (message !== null) fail(candidate, "SELL_EXCEEDS_HOLDING", message);
+        }
+        const earlier = withAsset.filter((c) => c.index < candidate.index).map((c) => callInputs.get(c)!);
+        if ([...stored, ...earlier].some((other) => isPossibleDuplicate(other, operation, timeZone)))
+          warnings.push({
+            index: candidate.index,
+            code: "POSSIBLE_DUPLICATE",
+            message: duplicateMessage(localDay(operation.executedAt, timeZone)),
+          });
+        if (candidate.op.asset.source === "KRAKEN") {
+          const day = utcDay(operation.executedAt);
+          const close = (await getPriceRow(tx, operation.assetId, candidate.op.currency, day))?.close;
+          if (close !== undefined && isFarFromMarket(operation.unitPrice, close))
+            warnings.push({
+              index: candidate.index,
+              code: "PRICE_FAR_FROM_MARKET",
+              message: farFromMarketMessage(operation.unitPrice, close, candidate.op.currency, day),
+            });
+        }
+      }
+
+      // 5. An error stops the call; a warning stops it unless the caller accepts the warnings. The
+      // transaction then ends with no write.
+      if (errors.length > 0) return { result: rejected(errors) };
+      if (warnings.length > 0 && input.acceptWarnings !== true) return { result: { status: "warnings", warnings: byIndex(warnings) } };
+
+      // 6. The writes: the new MANUAL assets, the item, the operations, and the base currency.
       const assetIds = new Map<string, string>();
       for (const asset of newManual.values()) {
         await insertAssetIfAbsent(tx, { ...asset, source: "MANUAL", ownerUserId: userId });
@@ -296,13 +309,14 @@ export async function writeOperations(
         userId,
         rows.map((row) => ({ ...row, activityId: itemId })),
       );
-      await setBaseCurrencyIfNull(tx, userId, currencies.currency!);
-      return itemId;
+      await setBaseCurrencyIfNull(tx, userId, current.currency!);
+      return { activityId: itemId };
     });
-    return writtenResult(deps.db, userId, activityId);
+    if ("result" in outcome) return outcome.result;
+    return writtenResult(deps.db, userId, outcome.activityId);
   } catch (error) {
-    // Two calls of the agent with one request id at the same time: the first one wrote the item.
-    // The transaction of this call rolled back; it gives the result of the first one.
+    // Two calls of the agent with one request id at the same time, on two instances: the first one
+    // wrote the item. The transaction of this call rolled back; it gives the result of the first one.
     if (actor.kind === "agent" && requestId !== null && isRequestIdConflict(error)) {
       const first = await storedResult(deps.db, actor, requestId);
       if (first) return first;
@@ -315,7 +329,7 @@ export async function writeOperations(
 // asset with the name and the class of the first operation of the call that gives them. Gives the
 // new assets by symbol.
 async function resolveManualAssets(
-  deps: Deps,
+  db: Db,
   userId: string,
   candidates: Candidate[],
   fail: (candidate: Candidate, code: Issue["code"], message: string) => void,
@@ -330,7 +344,7 @@ async function resolveManualAssets(
   }
   for (const candidate of manual) {
     const symbol = candidate.op.asset.symbol;
-    if (!existing.has(symbol)) existing.set(symbol, (await findManualAsset(deps.db, userId, symbol))?.id ?? null);
+    if (!existing.has(symbol)) existing.set(symbol, (await findManualAsset(db, userId, symbol))?.id ?? null);
     const assetId = existing.get(symbol) ?? created.get(symbol)?.id ?? null;
     if (assetId === null)
       fail(

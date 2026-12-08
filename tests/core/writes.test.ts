@@ -248,6 +248,53 @@ describe("the write path of the operations", () => {
     expect(await countOperationsOfRequest("r11")).toBe(1);
   });
 
+  it("checks the base currency again in the transaction of the write (R31, F0)", async () => {
+    // The first write of the user waits on the provider; the human sets USD in that time.
+    const hold = holdNextDailyPrices();
+    const first = addOperations(deps, agent, { requestId: "first-eur", operations: [op({ accountId, quantity: "18" })] });
+    await hold.started;
+    expect(await updateSettings(deps, human, { baseCurrency: "USD" })).toMatchObject({ baseCurrency: "USD", baseCurrencyLocked: false });
+    hold.release();
+    expect(await first).toMatchObject({ status: "rejected", errors: [{ index: 0, code: "CURRENCY_MISMATCH" }] });
+    expect(await countOperations({ quantity: "18" })).toBe(0);
+    expect(await getSettings(deps, human)).toMatchObject({ baseCurrency: "USD", baseCurrencyLocked: false });
+  });
+
+  it("runs the checks and the write of parallel calls one after the other (R31, F7)", async () => {
+    // (1) Two first writes in different currencies: one writes, the other is a currency error.
+    const [a, b] = await Promise.all([
+      addOperations(deps, agent, { requestId: "par-eur", operations: [op({ accountId, quantity: "19" })] }),
+      addOperations(deps, agent, { requestId: "par-usd", operations: [op({ accountId, asset: eth, quantity: "19", currency: "USD" })] }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual(["rejected", "written"]);
+    expect(a.status === "rejected" ? a : b).toMatchObject({ errors: [{ index: 0, code: "CURRENCY_MISMATCH" }] });
+    const currencies = await rawQuery(deps.db, "SELECT DISTINCT currency FROM operation WHERE user_id = ?", [userId]);
+    expect(currencies).toEqual([{ currency: (await getSettings(deps, human)).baseCurrency }]);
+    const base = currencies[0].currency as string;
+
+    // (2) The user holds 1 BTC: two parallel sales of 1 cannot both pass the held quantity.
+    await write(op({ accountId, quantity: "1", currency: base, executedAt: "2026-11-25T10:00:00Z" }));
+    const sale = (requestId: string) =>
+      addOperations(deps, agent, {
+        requestId,
+        operations: [op({ accountId, type: "SELL", quantity: "1", currency: base, executedAt: "2026-11-26T10:00:00Z" })],
+      });
+    const sales = await Promise.all([sale("sell-a"), sale("sell-b")]);
+    expect(sales.map((s) => s.status).sort()).toEqual(["rejected", "written"]);
+    expect(sales.find((s) => s.status === "rejected")).toMatchObject({ errors: [{ index: 0, code: "SELL_EXCEEDS_HOLDING" }] });
+
+    // (3) Two identical purchases in parallel: the second one sees the first one.
+    const buy = (requestId: string) =>
+      addOperations(deps, agent, {
+        requestId,
+        operations: [op({ accountId, quantity: "20", currency: base, executedAt: "2026-11-27T10:00:00Z" })],
+      });
+    const buys = await Promise.all([buy("dup-a"), buy("dup-b")]);
+    expect(buys.map((s) => s.status).sort()).toEqual(["warnings", "written"]);
+    expect(buys.find((s) => s.status === "warnings")).toMatchObject({ warnings: [{ index: 0, code: "POSSIBLE_DUPLICATE" }] });
+    expect(await countOperations({ quantity: "20" })).toBe(1);
+  });
+
   it("finds a duplicate on the same day of the time zone of the user", async () => {
     // Europe/Madrid is UTC+1 in December
     await write(op({ accountId, quantity: "9", executedAt: "2026-12-07T23:30:00+01:00" }));

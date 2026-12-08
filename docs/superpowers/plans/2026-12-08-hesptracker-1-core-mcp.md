@@ -967,7 +967,7 @@ Tool descriptions:
 | Tool | Description |
 |---|---|
 | `get_context` | Call this first. Gives the current date and time, the time zone and the base currency of the user, the accounts, and your callsign. |
-| `search_assets` | Find the source and the symbol of an asset from a name or a symbol. Call it before `add_operations` if you do not know them. |
+| `search_assets` | Find the source and the symbol of an asset from its ticker symbol, for example BTC. Kraken lists tickers, not full names. Call it before `add_operations` if you do not know them. (R38: Kraken gives no full names. The input says "the ticker symbol, for example BTC for Bitcoin". The text of no match tells the agent to search the ticker before it writes a `MANUAL` asset, and the instructions say the same. The provider also matches the codes of Kraken for an asset, its id and its altname, for example XXBT and XBT for BTC. The fake provider of the tests searches the codes only, and its names are the codes.) |
 | `create_account` | Create an account of the user on a platform, for example an exchange or a broker. |
 | `add_operations` | Validate and write one or more BUY or SELL operations. Give each amount as a decimal string and each time with its offset. If the result has warnings, tell the user, and call again with `acceptWarnings` only if the user accepts. |
 | `list_operations` | Give the operations, the most recent first, one page for each call. Use the filters for the account, the asset, and the dates. Set `includeVoided` to get the voided operations. |

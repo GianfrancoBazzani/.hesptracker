@@ -41,6 +41,12 @@ describe("the Kraken price provider", () => {
     const found = await provider.searchAssets("btc", "EUR");
     expect(found).toContainEqual({ symbol: "BTC", name: expect.any(String), assetClass: "CRYPTO" });
     expect(found.map((a) => a.symbol)).not.toContain("XBT"); // the code of CCXT, not the id of Kraken
+    // R38: Kraken gives no full names, thus a name finds nothing. The alternative codes of Kraken
+    // (XBT, the altname of XXBT; XDG, the altname of XXDG) find the unified code.
+    expect(await provider.searchAssets("bitcoin", "EUR")).toEqual([]);
+    expect(await provider.searchAssets("xbt", "EUR")).toContainEqual({ symbol: "BTC", name: "BTC", assetClass: "CRYPTO" });
+    expect((await provider.searchAssets("XXBT", "EUR")).map((a) => a.symbol)).toEqual(["BTC"]);
+    expect((await provider.searchAssets("xdg", "EUR")).map((a) => a.symbol)).toContain("DOGE");
 
     // c[0] of the ticker of XXBTZEUR is "43093.20000"; an amount has no trailing zeros.
     expect(await provider.getCurrentPrice("BTC", "EUR")).toEqual({ price: "43093.2", at: RECORDED_AT });

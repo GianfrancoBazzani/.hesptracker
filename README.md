@@ -51,7 +51,7 @@ The code computes. It validates each field, finds possible duplicates, writes th
 ### How an agent writes an operation
 
 1. The agent calls `get_context`: the current time, the time zone, the base currency, and the accounts.
-2. The agent calls `search_assets` if it does not know the asset.
+2. The agent calls `search_assets` with the ticker if it does not know the asset, for example BTC for Bitcoin: Kraken lists tickers (and its own codes, such as XBT), not full names. If the search finds nothing, the agent tries the ticker before it writes a `MANUAL` asset, which has no price.
 3. The agent calls `add_operations` with the operations and a request id.
 4. The core validates all the operations. An execution time needs its offset and must be on or after `1970-01-01T00:00:00Z`.
    - If one operation has an error, the core writes nothing and gives all the errors, for example a sale of more than the held quantity. A call with an error gives no warning.

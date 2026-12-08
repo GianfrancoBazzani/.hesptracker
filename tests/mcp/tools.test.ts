@@ -3,6 +3,7 @@ import { z } from "zod";
 import { addOperations, checkRateLimit, getActivityItem, voidOperation } from "@/core";
 import type { Actor, AgentActor } from "@/core";
 import { rawQuery } from "@/db/raw";
+import { INSTRUCTIONS } from "@/mcp/instructions";
 import { runTool } from "@/mcp/run-tool";
 import { tools } from "@/mcp/tools";
 import { makeAccount, makeAgent, makeTestDeps, makeUser, op, type TestDeps } from "../helpers";
@@ -98,6 +99,19 @@ describe("the MCP tools", () => {
     ]);
     const item = await getActivityItem(deps, human, String(row.id));
     expect(item.toolCalls).toMatchObject([{ toolName: "create_account", status: "OK", args: { platformName: "Kraken", name: "Savings" } }]);
+  });
+
+  // R38: Kraken gives no full names. The agent searches the ticker, and tries the ticker before it
+  // writes a MANUAL asset, which has no price and which the sync would count a second time.
+  it("tells the agent to search by the ticker, and to try the ticker before a MANUAL asset (R38, F15)", async () => {
+    const search = tools.find((t) => t.name === "search_assets")!;
+    expect(search.description).toMatch(/ticker/);
+    expect(JSON.stringify(z.toJSONSchema(search.inputSchema))).toMatch(/ticker/); // the query is a ticker, not a name
+    const none = (await runTool(deps, agent, "search_assets", { query: "bitcoin" })).content[0].text;
+    expect(none).toMatch(/^No match\./);
+    expect(none.indexOf("ticker")).toBeGreaterThan(-1);
+    expect(none.indexOf("ticker")).toBeLessThan(none.indexOf("MANUAL"));
+    expect(INSTRUCTIONS).toMatch(/ticker[\s\S]*BTC[\s\S]*MANUAL/);
   });
 
   it("names each position with an incomplete history in the text of get_portfolio", async () => {

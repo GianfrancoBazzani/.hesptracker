@@ -32,7 +32,8 @@ describe("the asset catalogue and the stored prices", () => {
   it("resolves a KRAKEN symbol through the catalogue first, then through the provider", async () => {
     expect(await resolveKrakenAsset(deps, "btc", "EUR")).toEqual({ id: expect.any(String) });
     expect(await rawQuery(deps.db, "SELECT source, symbol, name, asset_class, owner_user_id FROM asset")).toEqual([
-      { source: "KRAKEN", symbol: "BTC", name: "Bitcoin", asset_class: "CRYPTO", owner_user_id: null },
+      // R38: Kraken gives no full names, thus the name of a provider asset is its code.
+      { source: "KRAKEN", symbol: "BTC", name: "BTC", asset_class: "CRYPTO", owner_user_id: null },
     ]);
     expect(await resolveKrakenAsset(deps, "NOPE", "EUR")).toEqual({ code: "UNKNOWN_SYMBOL" });
 
@@ -123,7 +124,7 @@ describe("the asset catalogue and the stored prices", () => {
       { source: "KRAKEN", symbol: "BTC", name: "Bitcoin (catalogue)", assetClass: "CRYPTO" },
     ]);
     expect(await searchAssets(deps, userA.human, { query: "eth" })).toEqual([
-      { source: "KRAKEN", symbol: "ETH", name: "Ethereum", assetClass: "CRYPTO" },
+      { source: "KRAKEN", symbol: "ETH", name: "ETH", assetClass: "CRYPTO" }, // R38: the name is the code
     ]);
 
     // A failure of the provider gives the matches of the catalogue only.

@@ -1,8 +1,11 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
-// A page request with no session cookie goes to the Sign-in page. This only checks that the
-// cookie exists: each page and each API route checks the session itself.
+// A page request with no session cookie goes to the Sign-in page. This only checks that a cookie
+// with the name of the session cookie exists; it does not verify the session. Thus a page that
+// shows data of the user must call requireHumanActor() (src/lib/session.ts) itself; in plan 1 no
+// page does, because no page shows such data (the Consent page shows the public client name).
+// Each API route verifies its own credential: the MCP token, the job secret, or Better Auth.
 export function proxy(request: NextRequest) {
   if (!getSessionCookie(request)) return NextResponse.redirect(new URL("/sign-in", request.url));
   return NextResponse.next();

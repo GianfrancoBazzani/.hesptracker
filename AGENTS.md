@@ -80,7 +80,7 @@ src/
   mcp/             server.ts (one MCP server for each request, with the instructions of instructions.ts), run-tool.ts (parse; count the rate limit and record the call in one transaction (R32); run; complete the record), tools/ (one file for each tool; each calls one core function)
   app/             Next.js routes: Sign-in and Consent pages, api/auth, api/mcp, the OAuth metadata routes, api/jobs/prices (the price job, with the secret `CRON_SECRET`), globals.css
   lib/             env validation, Better Auth configuration (auth.ts) and its client for the pages (auth-client.ts), allowlist, the one Db of the application (db.ts), getDeps, logger, session, job-auth.ts (the check of the secret of a job route)
-  proxy.ts         sends a page request with no session cookie to the Sign-in page
+  proxy.ts         sends a page request with no session cookie to the Sign-in page; it does not verify the session: a page with data of the user calls requireHumanActor()
   connectors/      not created yet: the exchange connector of plan 3
   components/      not created yet: the UI components of STYLE.md, plan 2
 tests/

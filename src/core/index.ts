@@ -99,3 +99,5 @@ export async function listActivity(deps: Deps, actor: Actor, opts: { filter?: "A
 export async function getActivityItem(deps: Deps, actor: Actor, activityId: string): Promise<ActivityDetail> { return notBuilt(); }
 export async function markActivityReviewed(deps: Deps, actor: Actor, activityId: string): Promise<void> { return notBuilt(); }
 export async function undoActivity(deps: Deps, actor: Actor, activityId: string): Promise<{ activityId: string }> { return notBuilt(); }
+
+export { deleteUserAccount } from "./delete-user";

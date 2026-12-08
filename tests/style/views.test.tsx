@@ -5,11 +5,12 @@ import { ActivityPageView } from "@/components/views/activity-page-view";
 import { ActivityItemView } from "@/components/views/activity-item-view";
 import { AgentsView } from "@/components/views/agents-view";
 import { PositionPageView } from "@/components/views/position-page-view";
+import { SettingsView } from "@/components/views/settings-view";
 import { HoldingsView } from "@/components/views/holdings-view";
 import { OverviewView } from "@/components/views/overview-view";
 import {
   count, emptyPortfolio, emptySeries, noop, noopAction, sampleAgents, sampleDetail, sampleDetailOf, renderView, sampleActivity, sampleDisplay, samplePortfolio,
-  samplePortfolioNoPrice, samplePortfolioOf, sampleManualPosition, samplePosition, sampleOperations, sampleSeries,
+  samplePortfolioNoPrice, samplePortfolioOf, sampleManualPosition, samplePosition, sampleSettings, sampleOperations, sampleSeries,
 } from "../fixtures/views";
 
 test("Sign-in and Consent: one primary button, the client name as plain text", () => {
@@ -76,4 +77,15 @@ test("Position: the hero, the operations, the incomplete history, and a MANUAL a
   expect(p.html).toContain(`/activity?assetId=${samplePosition.asset.id}#ledger`);
   expect(renderView(<PositionPageView position={{ ...samplePosition, historyIncomplete: true }} {...props} />).html).toContain("Record the missing purchase");
   expect(renderView(<PositionPageView position={sampleManualPosition} {...props} />).html).toContain("—");
+});
+
+test("Settings: connect, preferences, account, and the block of plan 3", () => {
+  const handlers = { onSave: noopAction, onSignOut: noopAction, onDelete: noopAction };
+  const s = renderView(<SettingsView settings={{ ...sampleSettings, baseCurrencyLocked: true }} mcpUrl="https://example.test/api/mcp" {...handlers} display={sampleDisplay} />);
+  expect(s.sections).toBe(3); expect(s.primaries).toBe(0);
+  expect(s.html).toContain("https://example.test/api/mcp"); expect(s.html).toContain('id="connect"');
+  expect(s.html.match(/<input[^>]*name="baseCurrency"[^>]*>/)?.[0]).toMatch(/\sdisabled=""/);   // React 19 writes `name` after `disabled`
+  expect(s.html).toContain("Log out"); expect(s.html).toContain("Delete account");
+  const withBlock = renderView(<SettingsView settings={sampleSettings} mcpUrl="x" {...handlers} exchanges={<section>Exchanges</section>} display={sampleDisplay} />);
+  expect(withBlock.sections).toBe(4);
 });

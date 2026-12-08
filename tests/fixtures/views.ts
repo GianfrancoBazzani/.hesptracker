@@ -1,5 +1,5 @@
 // Sample data for the tests of the views. It is not real portfolio data.
-import type { ActivityDetail, ActivityView, AgentView, OperationSnapshot, OperationView, Portfolio, PositionView, ValueSeries } from "@/core";
+import type { ActivityDetail, ActivityView, AgentView, Settings, OperationSnapshot, OperationView, Portfolio, PositionView, ValueSeries } from "@/core";
 import type { Display } from "@/components/display";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -130,3 +130,5 @@ export const samplePosition: PositionView = positionOf("BTC", {
 });
 
 export const sampleManualPosition: PositionView = samplePortfolioNoPrice.positions[1];
+
+export const sampleSettings: Settings = { baseCurrency: "EUR", baseCurrencyLocked: false, timeZone: "Europe/Madrid", locale: "en-US" };

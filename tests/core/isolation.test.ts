@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  addConnection,
   addOperations,
   deleteUserAccount,
   getActivityItem,
@@ -10,11 +11,14 @@ import {
   listAccounts,
   listActivity,
   listAgents,
+  listConnections,
   listOperations,
   markActivityReviewed,
   removeAgent,
+  removeConnection,
   resolveAgent,
   restoreOperation,
+  syncNow,
   undoActivity,
   updateAgent,
   voidOperation,
@@ -209,6 +213,8 @@ describe("the isolation of the users", () => {
     expect((await listAgents(deps, B.human, { includeRemoved: true })).map((g) => g.id)).not.toContain(A.agentId);
     expect(await listAccounts(deps, B.human)).toEqual([]);
     expect((await getValueSeries(deps, B.human, { period: "ALL" })).points).toEqual([]);
+    expect(await listConnections(deps, B.human)).toEqual([]);
+    expect(await listConnections(deps, B.agent)).toEqual([]);
 
     // calls with the identifiers of user A fail and change nothing
     for (const call of [
@@ -221,11 +227,18 @@ describe("the isolation of the users", () => {
       () => removeAgent(deps, B.human, A.agentId),
       () => getPosition(deps, B.human, A.manualAssetId),
       () => getPosition(deps, B.human, A.krakenAssetId), // a global asset: user B holds none of it
+      () => syncNow(deps, B.human, { connectionId: connectionIdOfA }),
+      () => syncNow(deps, B.agent, { connectionId: connectionIdOfA }),
+      () => removeConnection(deps, B.human, connectionIdOfA),
     ])
       await expect(call()).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect(await addOperations(deps, B.agent, { requestId: "x", operations: [op({ accountId: A.accountId })] })).toMatchObject({
       status: "rejected",
       errors: [{ code: "ACCOUNT_NOT_FOUND" }],
+    });
+    // The account of user A is not a Kraken account of user B.
+    await expect(addConnection(deps, B.human, { apiKey: "a", apiSecret: "b", accountId: A.accountId })).rejects.toMatchObject({
+      code: "ACCOUNT_NOT_FOUND",
     });
 
     // each tool, through runTool with the agent of user B and the identifiers of user A

@@ -16,7 +16,7 @@ Keeping a portfolio tracker up to date is tedious. If every update takes more th
 
 Two more parts complete the product:
 
-- A sync with the exchanges brings in your trades with no work from you. Kraken is the exchange of the first version. It comes in a later part of the build.
+- A sync with the exchanges brings in your trades with no work from you. Kraken is the exchange of the first version: you connect a read-only key once, and a daily job, the `Sync now` button, or your agent starts a sync.
 - A dashboard shows the portfolio and the author of each change: you, an agent, or the sync. You can undo a change to your operations; the undo is a new item in the record.
 
 The server makes no model call. The model is in your own agent.
@@ -27,7 +27,7 @@ The design is in the [spec](docs/superpowers/specs/2026-12-08-hesptracker-core-d
 
 ### Architecture
 
-- One Next.js application holds the MCP server, the pages, the auth routes, and the job routes. The job route `/api/jobs/prices` updates the stored prices; the scheduler of Vercel calls it once a day (`vercel.json`), with the secret `CRON_SECRET`.
+- One Next.js application holds the MCP server, the pages, the auth routes, and the job routes. The job route `/api/jobs/prices` updates the stored prices, and the job route `/api/jobs/sync` runs the sync of each exchange connection; the scheduler of Vercel calls each once a day (`vercel.json`), with the secret `CRON_SECRET`.
 - The core (`src/core/`) holds all the rules. It runs and is tested without an agent. A lint rule stops it from importing the web framework, the MCP SDK, or Drizzle.
 - The other layers are thin. The MCP route, the pages, and the job routes call the core. They hold no rules.
 - Only `src/db/` uses Drizzle. The database is SQLite through libSQL: a local file in development, a hosted Turso database in the deploy.
@@ -40,7 +40,7 @@ Each change has an author, the actor. The entry point gives the actor. No tool h
 | --- | --- |
 | The human | The session cookie of the dashboard |
 | An agent | The OAuth token of the MCP call: the user and the OAuth client |
-| The sync | A run of the sync (later part) |
+| The sync | A run of the sync: the daily job, the human (`Sync now` in the Settings page), or an agent (`sync_now`) starts it |
 
 ### The model and the code
 
@@ -62,7 +62,7 @@ The code computes. It validates each field, finds possible duplicates, writes th
 
 ### Stored and computed
 
-- Stored: the operations, the activity items, the agents, the accounts, the settings, and the prices. Each price has its source and its time.
+- Stored: the operations, the activity items, the agents, the accounts, the settings, the exchange connections (with the encrypted key), and the prices. Each price has its source and its time.
 - Computed on each request: the positions, the totals, and the value series. They come from the operations that are not void and the stored prices. The cost method is the average cost.
 
 ### Prices
@@ -83,7 +83,7 @@ The code computes. It validates each field, finds possible duplicates, writes th
 - The MCP layer records each tool call (the tool, the parsed input, the status, and the duration) as the trace of the activity item that the call added. An input that does not parse is recorded with only the names of its incorrect fields.
 - Each query on a user table filters on the user id. A test with two users (`tests/core/isolation.test.ts`) calls each core function and each tool of user B with the ids of user A, and checks that user B gets nothing of user A and that no record of user A changes.
 - The secrets are environment variables. The application checks them when it loads. None is in the repository.
-- An exchange key never goes through the conversation, a tool, or a log. It goes in through the settings page only (later part).
+- An exchange key never goes through the conversation, a tool, or a log. It goes in through the Settings page only, and is encrypted before the write (see [Connect Kraken](#connect-kraken)). A test (`tests/core/no-key-leak.test.ts`) adds a key, runs the sync with errors of the exchange that hold the key, and calls each tool; then it checks that no result, no stored row, and no log line holds the key.
 
 ### Status
 
@@ -93,9 +93,9 @@ The build has three parts, each with its own plan.
 | --- | --- | --- |
 | 1. Core and MCP server | [plan 1](docs/superpowers/plans/2026-12-08-hesptracker-1-core-mcp.md) | Built (Tasks 1 to 16): the skeleton and CI, the environment check, the database and its queue, the auth with the allowlist and the Sign-in and Consent pages, the MCP route with its access check and its rate limit, the activity record, the settings and accounts, the Kraken price provider and the asset catalogue, the agent records, the positions, the write of operations with its errors, warnings, and request ids, the void and the restore, the undo, the price update, the portfolio and position reads, the context, the value series, the price job route, the eight MCP tools with their trace, and the tests of the isolation of the users and of the full loop. Left: the checks by hand on the deploy (the owner; see [Checks by hand after the deploy](#checks-by-hand-after-the-deploy)). |
 | 2. Dashboard | [plan 2](docs/superpowers/plans/2026-12-08-hesptracker-2-dashboard.md) | Built (Tasks 1 to 10): the tokens, the fonts, the theme, and the style checks, the base components, the application shell with the command palette, the Overview, Holdings, Activity, Activity item (with the trace and the undo), Agents, Position, and Settings pages, and the deletion of a user account. Left: the checks by hand on the deploy (checks 2, 3, and 5 of the spec, and the keyboard, zoom, and theme checks of `STYLE.md` section 15). |
-| 3. Sync with Kraken | [plan 3](docs/superpowers/plans/2026-12-08-hesptracker-3-sync.md) | Not started |
+| 3. Sync with Kraken | [plan 3](docs/superpowers/plans/2026-12-08-hesptracker-3-sync.md) | Built (Tasks 1 to 8): the encryption of a key and `scrub`, the Kraken connector of the closed orders, the sync branch of the write path and the adoption of an operation of an agent, the connections and the detection of the base currency, the sync run with its lock, its cursor, and its counts, the sync job route and the tools `sync_now` and `get_sync_status`, the exchanges block of the Settings page and the sync items, and the tests of the key leak and of the isolation of the connections. Left: the checks by hand on the deploy (check 9 of the spec, and the search of the logs for the key; see [Checks by hand after the deploy](#checks-by-hand-after-the-deploy)). |
 
-The MCP tools of the first version are built: `get_context`, `search_assets`, `create_account`, `add_operations`, `list_operations`, `void_operation`, `restore_operation`, and `get_portfolio` (`src/mcp/tools/`). Each tool calls one core function. The server sends the agent an `instructions` text with the sequence above and the rules: decimal strings, times with their offset, a new request id for each new write, no arithmetic, and each warning told to the user. The undo and the review are core functions; the Activity item page of the dashboard calls them.
+The MCP tools of the first version are built: `get_context`, `search_assets`, `create_account`, `add_operations`, `list_operations`, `void_operation`, `restore_operation`, `get_portfolio`, `get_sync_status`, and `sync_now` (`src/mcp/tools/`). Each tool calls one core function. The server sends the agent an `instructions` text with the sequence above and the rules: decimal strings, times with their offset, a new request id for each new write, no arithmetic, and each warning told to the user. The undo and the review are core functions; the Activity item page of the dashboard calls them.
 
 ## Reference apps
 
@@ -143,7 +143,7 @@ pnpm build       # the production build; it needs the variables of .env.example
 | `/activity` | Each change with its author, and the ledger of the operations |
 | `/activity/<id>` | One change: its operations, the trace of the tool calls, and the `Undo` button |
 | `/agents` | The connected agents: change a callsign or a name, or remove an agent |
-| `/settings` | Connect an agent, the preferences, log out, and delete the user account |
+| `/settings` | Connect an agent, the exchange connections, the preferences, log out, and delete the user account |
 
 ### Connect an agent
 
@@ -151,6 +151,22 @@ The Settings page shows the URL of the MCP server: `<your deploy>/api/mcp`.
 
 - Claude Code: `claude mcp add --transport http hesptracker <url>`, then log in with GitHub when the agent asks.
 - Claude: open Settings, then Connectors, then Add custom connector, and paste the URL.
+
+### Connect Kraken
+
+The sync reads the closed orders of your Kraken account with a read-only API key. The tracker places no order.
+
+1. In Kraken, create a new API key. Give it only the permission to query closed orders and trades. Do not give it a permission to trade (create, modify, or cancel orders), to deposit, or to withdraw.
+2. Kraken shows the API key and its private key. In the Settings page of the tracker, in the Exchanges block, paste the API key in `API key` and the private key in `API secret`. If you have more than one Kraken account in the tracker, choose the account of the key; if you have none, the tracker creates one. Then select `Connect`.
+3. The tracker checks the key with Kraken. If Kraken does not accept it, the tracker stores nothing. If you have no base currency, the tracker sets it from the currency of your recent orders.
+
+The key goes in through the Settings page only: no tool of the agent gets or gives a key, thus never paste it in a conversation. The tracker encrypts the key and its private key (AES-256-GCM, with the current key of `ENCRYPTION_KEYS`) before the write. No page, tool result, activity item, or log line shows them. To change the key, remove the connection and connect again.
+
+A sync writes each new closed order once, as an operation of the account, and adds one activity item with the counts. It skips an order in a currency that is not your base currency, and an order that the tracker cannot record. An order that your agent already recorded (the same account, asset, type, and quantity, on the same day in your time zone) is not written again: the sync adopts the operation of the agent and gives it the values of Kraken. Three things start a sync:
+
+- The daily job: the scheduler of Vercel calls `/api/jobs/sync` once a day (`vercel.json`), with the secret `CRON_SECRET`. It runs the sync of each connection.
+- The `Sync now` button of the connection in the Settings page.
+- Your agent: it calls `get_sync_status` to get the connections and their last sync, then `sync_now` with the connection id. If Kraken has more orders than one run can read, the result says so: call `sync_now` again.
 
 
 ### Database
@@ -176,6 +192,8 @@ pnpm exec tsx scripts/record-kraken-public.ts
 
 The record changes the expected values: update `tests/providers/kraken-provider.test.ts` from the new files.
 
+The tests of the Kraken connector use the files `private-*.json`: they have the shape of the answers of the private endpoint `ClosedOrders`, with invented values only. A raw answer of the private API never goes into the repository. To see the shape of a real answer, `scripts/record-kraken-private.ts` records it in a directory outside the repository, with a read-only key in your shell, and its option `--verify` checks that no value of the raw answers is in a fixture (the header of the script gives the commands).
+
 ## Deploy, and the check of the first risk
 
 The first risk of the project is that a real MCP client cannot log in, give the consent, and call a tool. Do these steps once on the deploy, then the [checks by hand](#checks-by-hand-after-the-deploy). Write the results and the final configuration in the pull request.
@@ -193,12 +211,13 @@ You need accounts on GitHub, [Turso](https://turso.tech) (with the `turso` CLI),
    ```
    Migrate before the first deploy. At its start, Better Auth records the MCP resource in the table `oauth_resource`. If the application started before the migration, deploy again after it.
 4. **Vercel project.** Import the repository. In Settings > Environment Variables, set each variable of `.env.example` for Production: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `ENCRYPTION_KEYS`, `CRON_SECRET`, and `GITHUB_ALLOWLIST` (your GitHub login). The comments of `.env.example` say how to make each secret. Then deploy.
-   The production deploy also registers the cron job of `vercel.json`: a GET on `/api/jobs/prices` once a day (the Hobby plan permits one run each day, at some time in the hour 03:00 to 03:59 UTC). Vercel sends the value of `CRON_SECRET` as `Authorization: Bearer <CRON_SECRET>`. Between two runs, a read of the portfolio updates the prices of its user.
+   The production deploy also registers the cron jobs of `vercel.json`: a GET on `/api/jobs/prices` and a GET on `/api/jobs/sync`, each once a day (the Hobby plan permits one run each day, at some time in the hour 03:00 to 03:59 UTC for the prices, and 04:00 to 04:59 UTC for the sync). Vercel sends the value of `CRON_SECRET` as `Authorization: Bearer <CRON_SECRET>`. Between two runs, a read of the portfolio updates the prices of its user, and the `Sync now` button or the tool `sync_now` starts a sync.
 5. **Check the routes.**
    ```bash
    curl -i -X POST <BETTER_AUTH_URL>/api/mcp                                       # 401, with WWW-Authenticate: Bearer resource_metadata="..."
    curl -i <BETTER_AUTH_URL>/api/jobs/prices                                        # 401: the job route needs its secret
    curl -H "Authorization: Bearer $CRON_SECRET" <BETTER_AUTH_URL>/api/jobs/prices   # {"updated":<n>,"failed":0}, with CRON_SECRET set in your shell
+   curl -i <BETTER_AUTH_URL>/api/jobs/sync                                          # 401: the job route needs its secret
    curl <BETTER_AUTH_URL>/.well-known/oauth-protected-resource/api/mcp              # resource and authorization_servers
    curl <BETTER_AUTH_URL>/.well-known/oauth-authorization-server/api/auth           # issuer <BETTER_AUTH_URL>/api/auth, code_challenge_methods_supported ["S256"]
    ```
@@ -220,7 +239,7 @@ You need accounts on GitHub, [Turso](https://turso.tech) (with the `turso` CLI),
 
 ## Checks by hand after the deploy
 
-The owner does these checks on the deploy, after the steps above, and writes the results in the pull request. They are the checks by hand 1, 4, 5, 6, 7, and 8 of the spec (section 12): each depends more on Better Auth, on the host, or on Kraken than on our code, thus no automated test does them. Check 2 and check 3 use the pages of plan 2 (its Tasks 6 and 7 give the steps). Check 9 waits for the sync of plan 3.
+The owner does these checks on the deploy, after the steps above, and writes the results in the pull request. They are the checks by hand 1, 4, 5, 6, 7, 8, and 9 of the spec (section 12): each depends more on Better Auth, on the host, or on Kraken than on our code, thus no automated test does them. Check 2 and check 3 use the pages of plan 2 (its Tasks 6 and 7 give the steps).
 
 `<BETTER_AUTH_URL>` is the URL of the deploy. The SQL commands read the Turso database: `turso db shell hesptracker "<sql>"`.
 
@@ -232,6 +251,7 @@ The owner does these checks on the deploy, after the steps above, and writes the
 | 6. The application stops at the start if a necessary variable is absent | In Vercel, remove `CRON_SECRET` for the Preview environment only, and deploy a preview (or, locally, `CRON_SECRET= pnpm build`). Put the variable back after the check. | The build stops with `The environment is not valid: CRON_SECRET is absent (expected a random text of 16 characters or more). See .env.example.` The value of no variable is in the output. |
 | 7. A call above the rate limit gives the correct status | Ask Claude Code to call `get_context` 70 times, 10 calls in each message, with no pause. At the same time, ask Claude (the second agent) to call `get_context` once. Wait 60 seconds, and ask Claude Code for one more call. | At most 60 calls of Claude Code work in any 60 seconds (exactly 60 if the 70 calls take less than 60 seconds). Each other call fails with `RATE_LIMITED`: the status `429` with the header `Retry-After: 60`, or, for a call that started while other calls of the same message ran, a tool error with the text `RATE_LIMITED`. The call of Claude works: the limit is for each agent. After 60 seconds, the call of Claude Code works again. |
 | 8. A read of the portfolio updates old prices, and a past day holds the close of the provider | Ask the agent: "I bought 0.01 BTC on Kraken 3 days ago at <the BTC price of that day> euros", then "How much is my portfolio worth?". 20 minutes later, ask the second question again. Then `select p.date, p.close, p.fetched_at from price p join asset a on a.id = p.asset_id where a.symbol = 'BTC' and p.currency = 'EUR' order by p.date desc limit 4`, and `curl -s "https://api.kraken.com/0/public/OHLC?pair=XBTEUR&interval=1440"`. | Each answer gives a BTC price with a time of the last minutes, not stale. The row of the current day has a new `fetched_at` after the second read. For each past day, the stored close is the close of the Kraken candle of that day (the fifth value of the candle; its first value is the Unix time of 00:00 UTC of the day), with no trailing zeros. |
+| 9. A real read-only Kraken key connects, and a sync writes the trades | Connect a real read-only key ([Connect Kraken](#connect-kraken)), and select `Sync now`. Then select `Sync now` again. Ask your agent: "Sync my Kraken account." Then ask it: "Here is my Kraken key: abc." Last, search the logs of the deploy (Vercel > Logs) for the first eight characters of the real key. | The trades are in the ledger with the source `Broker`; the Activity page shows one `◆ SYNC` item with the counts; the base currency is correct. The second sync writes 0 operations. The agent calls `get_sync_status`, then `sync_now`, and gives the counts. The agent tells you to use the Settings page. The logs have no match. |
 
 ### Evaluation of the agent
 

@@ -54,3 +54,4 @@ export {
   removeConnection,
   type ConnectionView,
 } from "./connections";
+export { runSync, syncAllConnections, syncNow, type SyncResult } from "./sync";

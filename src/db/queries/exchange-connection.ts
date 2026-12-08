@@ -1,4 +1,5 @@
-// The queries of the table exchange_connection (plan 3). Each takes the user id and filters on it.
+// The queries of the table exchange_connection (plan 3). Each takes the user id and filters on it,
+// except listConnectionsOfAllUsers, the query of the sync job.
 import { and, asc, eq, isNull, lte, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { account, exchangeConnection, platform } from "../schema";
@@ -123,4 +124,41 @@ export async function releaseLock(db: Db, userId: string, connectionId: string, 
     .update(exchangeConnection)
     .set({ lockedAt: null })
     .where(and(ofUser(userId, connectionId), eq(exchangeConnection.lockedAt, lockedAt)));
+}
+
+// Stores the cursor of the last complete page of a run. The type has no null: a run never replaces a
+// cursor with null.
+export async function setCursor(db: Db, userId: string, connectionId: string, cursor: string): Promise<void> {
+  await db.update(exchangeConnection).set({ cursor }).where(ofUser(userId, connectionId));
+}
+
+// The end of a run: a run that is DONE sets last_sync_at and clears last_error; a run that FAILED
+// sets last_error ("<code>: <message>") and keeps last_sync_at.
+export async function setRunOutcome(
+  db: Db,
+  userId: string,
+  connectionId: string,
+  outcome: { status: "DONE"; at: string } | { status: "FAILED"; lastError: string },
+): Promise<void> {
+  await db
+    .update(exchangeConnection)
+    .set(outcome.status === "DONE" ? { lastSyncAt: outcome.at, lastError: null } : { lastError: outcome.lastError })
+    .where(ofUser(userId, connectionId));
+}
+
+// THE ONE QUERY OF THE TABLE exchange_connection WITHOUT A USER FILTER (plan 3, Task 5). The id and the
+// user of the connections of all the users: the oldest last sync first, a connection with no sync
+// before all, then in the sequence of their creation. Only syncAllConnections calls it, for the sync
+// job: the job runs the sync of each connection with the user of its row. Never use it for a read or
+// a write of one user: use listConnectionRows or getConnectionRow.
+export async function listConnectionsOfAllUsers(db: Db): Promise<{ id: string; userId: string }[]> {
+  return db
+    .select({ id: exchangeConnection.id, userId: exchangeConnection.userId })
+    .from(exchangeConnection)
+    .orderBy(
+      asc(sql`${exchangeConnection.lastSyncAt} IS NOT NULL`),
+      asc(exchangeConnection.lastSyncAt),
+      asc(exchangeConnection.createdAt),
+      asc(sql`${exchangeConnection}.rowid`),
+    );
 }

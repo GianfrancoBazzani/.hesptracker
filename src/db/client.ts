@@ -1,3 +1,5 @@
+// The database client: createDb makes one Db with a queue that runs its operations one at a time,
+// and inTransaction runs a function in one transaction. See AGENTS.md, "Database rules".
 import { AsyncLocalStorage } from "node:async_hooks";
 import {
   createClient,

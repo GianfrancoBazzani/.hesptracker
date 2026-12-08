@@ -91,14 +91,16 @@ type Actor =
   | { kind: "sync"; userId: string; startedBy: string };   // "schedule" | "human" | callsign
 type AgentActor = Extract<Actor, { kind: "agent" }>;
 type Deps = { db: Db; prices: PriceProvider; now: () => Date; log: Logger };
-class CoreError extends Error { constructor(code: ErrorCode, message: string); code: ErrorCode; }
+type LogFields = Record<string, unknown>;
+type Logger = { info(message: string, fields?: LogFields): void; error(message: string, fields?: LogFields): void };   // src/lib/log.ts makes it; a field never holds a secret
+class CoreError extends Error { constructor(code: ErrorCode, message: string); readonly code: ErrorCode; }
 
 getSettings(deps, actor): Promise<Settings>
 updateSettings(deps, actor, patch: Partial<{ baseCurrency: string; timeZone: string; locale: string }>): Promise<Settings>
 initTimeZone(deps, actor, timeZone: string): Promise<void>          // sets the time zone only if it is null
 createAccount(deps, actor, input: { platformName: string; name: string }): Promise<AccountView>
 createAccountInTx(tx, deps, actor, input: { platformName: string; name: string }): Promise<AccountView>   // the same rules, in the transaction of the caller
-setBaseCurrencyIfNull(tx, userId, currency: string): Promise<void>   // query of src/db/queries/settings.ts: one upsert that sets the base currency only if it is null; it creates the absent row (R12)
+setBaseCurrencyIfNull(tx, userId, baseCurrency: string): Promise<void>   // query of src/db/queries/settings.ts: one upsert that sets the base currency only if it is null; it creates the absent row (R12)
 listAccounts(deps, actor): Promise<AccountView[]>
 getClientName(deps, clientId: string): Promise<string | null>       // for the Consent page
 checkAgentAccess(deps, input: { userId: string; clientId: string }): Promise<void>   // throws AGENT_REMOVED
@@ -115,14 +117,14 @@ restoreOperation(deps, actor, operationId: string): Promise<{ activityId: string
 getPortfolio(deps, actor): Promise<Portfolio>
 getPosition(deps, actor, assetId: string): Promise<PositionView>
 getValueSeries(deps, actor, input: { period: Period; assetId?: string }): Promise<ValueSeries>
-listActivity(deps, actor, opts: { filter?: "ALL" | "AGENTS" | "YOU"; limit?: number; cursor?: string }): Promise<{ items: ActivityView[]; nextCursor: string | null }>
+listActivity(deps, actor, opts: { filter?: ActivityFilter; limit?: number; cursor?: string }): Promise<{ items: ActivityView[]; nextCursor: string | null }>   // filter default "ALL"
 getActivityItem(deps, actor, activityId: string): Promise<ActivityDetail>
 markActivityReviewed(deps, actor, activityId: string): Promise<void>
 undoActivity(deps, actor, activityId: string): Promise<{ activityId: string }>
 addActivity(tx, deps, actor, input: ActivityPayload & { status?: "DONE" | "FAILED"; requestId?: string }): Promise<string>
 getContext(deps, actor): Promise<Context>
 refreshPrices(deps, scope: { userId?: string }): Promise<{ updated: number; failed: number }>
-recordToolCall(deps, actor, call: { toolName: string; args: unknown; status: "OK" | "ERROR"; durationMs: number; activityId?: string }): Promise<void>
+recordToolCall(deps, actor: AgentActor, call: { toolName: string; args: unknown; status: "OK" | "ERROR"; durationMs: number; activityId?: string }): Promise<void>   // only MCP calls are traced: tool_call.agent_id is NOT NULL
 ```
 
 ```ts
@@ -170,6 +172,7 @@ type ActivityPayload =
   | { type: "AGENT_ADDED" | "AGENT_REMOVED"; data: { callsign: string; name: string } }
   | { type: "SYNC_RUN"; data: SyncRunData };                                     // plan 3 writes the last three types
 type ActivityType = ActivityPayload["type"];
+type ActivityFilter = "ALL" | "AGENTS" | "YOU";                                     // AGENTS gives the AGENT and SYNC items; YOU gives the HUMAN items
 type ActivityView = { id: string; actor: "HUMAN" | "AGENT" | "SYNC"; agentCallsign: string | null;
   status: "DONE" | "FAILED"; reviewedAt: string | null; createdAt: string } & ActivityPayload;
 type ActivityDetail = ActivityView & { canUndo: boolean; operations: OperationView[];
@@ -187,7 +190,9 @@ Test helpers of `tests/helpers.ts`:
 type TestDeps = Deps & { clock: { set(iso: string): void }; prices: FakePriceProvider; logLines: string[] };
 makeTestDeps(): Promise<TestDeps>          // a new temporary SQLite file, the migrations, the seed; the clock starts at 2026-12-08T10:00:00.000Z
 makeUser(deps, opts?: { timeZone?: string; baseCurrency?: string }): Promise<{ userId: string; human: Actor }>   // the two values are null by default
-makeAgent(deps, userId: string, callsign?: string): Promise<AgentActor>    // inserts an agent row directly; adds no activity item; default "TST"
+makeAgent(deps, userId: string, callsign?: string): Promise<AgentActor>    // inserts an agent row directly; adds no activity item; default "TST"; its OAuth client id is "test-client-<agent id>"
+seedOAuthClient(deps, clientId: string, clientName: string | null): Promise<void>   // an OAuth client row as Better Auth stores it (Task 7)
+seedConsent(deps, userId: string, clientId: string, at: string): Promise<void>       // a consent of the user to the client at the ISO time `at` (Task 7)
 makeAccount(deps, actor: Actor, platformName?: string): Promise<AccountView>
 seedPrice(deps, input: { source: "KRAKEN"; symbol: string; currency: string; date: string; close: Amount; fetchedAt?: string }): Promise<void>
   // fetchedAt default: one hour after the end of `date`, thus a past day is complete; it also creates the asset if it is absent

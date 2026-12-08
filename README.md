@@ -14,7 +14,74 @@ Keeping a portfolio tracker up to date is tedious. If every update takes more th
 
 .hespTracker removes that friction by making [MCP](https://modelcontextprotocol.io) the native way to interact with the portfolio. Instead of filling in forms, you talk to an AI agent, and the agent reads and writes your portfolio data for you through conversation.
 
-On top of the MCP server, .hespTracker includes a UI where you can create agents that run in the cloud and work with your portfolio on their own.
+Two more parts complete the product:
+
+- A sync with the exchanges brings in your trades with no work from you. Kraken is the exchange of the first version. It comes in a later part of the build.
+- A dashboard shows the portfolio and the author of each change: you, an agent, or the sync. You can undo a change to your operations; the undo is a new item in the record.
+
+The server makes no model call. The model is in your own agent.
+
+## How it works
+
+The design is in the [spec](docs/superpowers/specs/2026-12-08-hesptracker-core-design.md). The rules for each contributor, human or agent, are in [AGENTS.md](AGENTS.md). The look of the dashboard is in [STYLE.md](STYLE.md).
+
+### Architecture
+
+- One Next.js application holds the MCP server, the pages, the auth routes, and the job routes (the job routes come with Task 14 of plan 1).
+- The core (`src/core/`) holds all the rules. It runs and is tested without an agent. A lint rule stops it from importing the web framework, the MCP SDK, or Drizzle.
+- The other layers are thin. The MCP route, the pages, and the job routes call the core. They hold no rules.
+- Only `src/db/` uses Drizzle. The database is SQLite through libSQL: a local file in development, a hosted Turso database in the deploy.
+
+### Actors
+
+Each change has an author, the actor. The entry point gives the actor. No tool has a user id or an agent id as an input.
+
+| Actor | Where it comes from |
+| --- | --- |
+| The human | The session cookie of the dashboard |
+| An agent | The OAuth token of the MCP call: the user and the OAuth client |
+| The sync | A run of the sync (later part) |
+
+### The model and the code
+
+The model interprets. It changes a sentence or a file into operations, selects the asset from the search results, and explains the portfolio in words.
+
+The code computes. It validates each field, finds possible duplicates, writes the record of each change, and calculates each number that you see. A number never comes from the model.
+
+### How an agent writes an operation
+
+1. The agent calls `get_context`: the current time, the time zone, the base currency, and the accounts.
+2. The agent calls `search_assets` if it does not know the asset.
+3. The agent calls `add_operations` with the operations and a request id.
+4. The core validates all the operations. If one has an error or a warning, it writes nothing and gives all the errors or warnings.
+5. Else the core writes the operations and one activity item, with the agent as the author, in one transaction.
+6. The human sees the change in the dashboard. The human can review it or undo it. An undo is a new activity item.
+
+### Stored and computed
+
+- Stored: the operations, the activity items, the agents, the accounts, the settings, and the prices. Each price has its source and its time.
+- Computed on each request: the positions, the totals, and the value series. They come from the operations and the stored prices.
+
+### Security, in short
+
+- An allowlist of GitHub logins says who can register (`GITHUB_ALLOWLIST`; empty lets all users register).
+- An MCP client logs in through OAuth with PKCE. The consent of the user is the authorization of the agent.
+- The human can remove an agent. The removal revokes its tokens and its consent, and the MCP route refuses its token on the next call.
+- Each query on a user table filters on the user id.
+- The secrets are environment variables. The application checks them when it loads. None is in the repository.
+- An exchange key never goes through the conversation, a tool, or a log. It goes in through the settings page only (later part).
+
+### Status
+
+The build has three parts, each with its own plan.
+
+| Part | Plan | State |
+| --- | --- | --- |
+| 1. Core and MCP server | [plan 1](docs/superpowers/plans/2026-12-08-hesptracker-1-core-mcp.md) | In progress. Built: the skeleton and CI, the environment check, the database and its queue, the auth with the allowlist and the Sign-in and Consent pages, the MCP route with a temporary `whoami` tool, the activity record, the settings and accounts, the Kraken price provider and the asset catalogue, the agent records. Next: the positions, the write of operations, the undo, the portfolio, the value series, the price job, the MCP tools, and the isolation tests. |
+| 2. Dashboard | [plan 2](docs/superpowers/plans/2026-12-08-hesptracker-2-dashboard.md) | Not started |
+| 3. Sync with Kraken | [plan 3](docs/superpowers/plans/2026-12-08-hesptracker-3-sync.md) | Not started |
+
+The MCP tools of the steps above (`get_context`, `search_assets`, `add_operations`) come with Task 15 of plan 1. The undo comes with Task 11.
 
 ## Reference apps
 
@@ -25,7 +92,7 @@ On top of the MCP server, .hespTracker includes a UI where you can create agents
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org) 22 (the version of `.nvmrc`; with nvm: `nvm use`).
+- [Node.js](https://nodejs.org) 22.18 or later (`.nvmrc` holds `22`; with nvm: `nvm use`). `package.json` sets `engines.node` to `>=22.18`, because `src/db/migrate.ts` runs its command only when `import.meta.main` is set, and Node has it from 22.18.
 - pnpm, through Corepack: `corepack enable`. Corepack installs the version of the field `packageManager` of `package.json`.
 
 ### Install and run
@@ -41,6 +108,8 @@ The server code checks the variables when it loads (`src/lib/env.ts`). If one is
 ### Checks
 
 Run these before each pull request. CI runs them on each pull request.
+
+The tests need no environment variable, no `.env.local`, and no network. `tests/setup.ts` sets a test value for each variable before each test file. Each test uses a temporary SQLite file. The tests of the price provider replay recorded responses of Kraken (`tests/fixtures/kraken/`).
 
 ```bash
 pnpm lint        # ESLint, with the boundary rule of the core

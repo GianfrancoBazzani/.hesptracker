@@ -1,3 +1,4 @@
+// The dependencies of a core function: the database, the price provider, the clock, and the logger.
 import type { Db } from "@/db/client";
 import type { PriceProvider } from "@/providers/price-provider";
 

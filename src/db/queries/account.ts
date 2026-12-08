@@ -1,3 +1,4 @@
+// The queries of the table account. Each takes the user id.
 import { asc, eq, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { account, platform } from "../schema";

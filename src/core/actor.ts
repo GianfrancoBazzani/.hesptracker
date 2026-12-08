@@ -1,3 +1,4 @@
+// The actor of a change, and the check that only the human can call a function.
 import { CoreError } from "./errors";
 
 // The author of each change (spec 5.2). The entry point gives the actor: the session cookie (human),

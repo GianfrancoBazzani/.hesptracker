@@ -1,3 +1,4 @@
+// The queries of the table tool_call, the trace of the MCP calls. Each takes the user id.
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { toolCall } from "../schema";

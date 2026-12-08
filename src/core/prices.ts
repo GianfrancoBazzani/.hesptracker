@@ -1,3 +1,4 @@
+// The stored prices: it fills the prices that a write needs from the price provider (spec 8.3).
 import { getAssetById } from "@/db/queries/asset";
 import { getPriceRow, hasPriceOnOrBefore, upsertPrices } from "@/db/queries/price";
 import type { Deps, LogFields } from "./deps";

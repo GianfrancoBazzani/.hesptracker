@@ -1,3 +1,4 @@
+// The retry of a call to Kraken after a network error.
 import { NetworkError } from "ccxt";
 import { PROVIDER_TRIES } from "@/core/limits";
 

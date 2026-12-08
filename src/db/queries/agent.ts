@@ -1,3 +1,4 @@
+// The queries of the table agent. Each takes the user id.
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { agent } from "../schema";

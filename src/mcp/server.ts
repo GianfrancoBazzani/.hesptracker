@@ -1,3 +1,4 @@
+// The MCP server of one request. Task 15 replaces the temporary tool with the tools of the spec (7.4).
 import { McpServer } from "@modelcontextprotocol/server";
 
 // The user and the OAuth client of the access token of the request.

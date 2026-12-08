@@ -1,3 +1,4 @@
+// The queries of the table user_settings, and the check for an operation of the user. Each takes the user id.
 import { eq, isNull } from "drizzle-orm";
 import type { Db } from "../client";
 import { operation, userSettings } from "../schema";

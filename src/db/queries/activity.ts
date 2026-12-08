@@ -1,3 +1,4 @@
+// The queries of the table activity. Each takes the user id. No query deletes an item.
 import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { activity, agent } from "../schema";

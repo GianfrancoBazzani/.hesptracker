@@ -1,3 +1,4 @@
+// getDeps: the dependencies of the core for one request of the application.
 import { randomUUID } from "node:crypto";
 import type { Deps } from "@/core";
 import { getDb } from "@/lib/db";

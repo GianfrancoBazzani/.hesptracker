@@ -1,3 +1,4 @@
+// Applies the migrations and the seed to a Db. It is also the command `pnpm db:migrate`.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Client } from "@libsql/client";

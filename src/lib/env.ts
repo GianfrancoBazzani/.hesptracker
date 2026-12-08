@@ -1,3 +1,5 @@
+// The validation of the environment variables. The server stops when it loads if one is absent or
+// invalid. The error names the variable and never shows its value.
 import { z } from "zod";
 
 // One key: <version>:<base64 of 32 bytes>. 43 base64 characters and one "=" hold exactly 32 bytes.

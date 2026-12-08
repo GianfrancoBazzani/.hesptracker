@@ -1,3 +1,4 @@
+// The queries of the table platform.
 import { eq } from "drizzle-orm";
 import type { Db } from "../client";
 import { platform } from "../schema";

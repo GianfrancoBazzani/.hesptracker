@@ -22,3 +22,12 @@ export { recordToolCall } from "./trace";
 export { getSettings, initTimeZone, updateSettings, type Settings } from "./settings";
 export { createAccount, createAccountInTx, listAccounts, type AccountView } from "./accounts";
 export { searchAssets, type AssetMatch } from "./assets";
+export {
+  checkAgentAccess,
+  getClientName,
+  listAgents,
+  removeAgent,
+  resolveAgent,
+  updateAgent,
+  type AgentView,
+} from "./agents";

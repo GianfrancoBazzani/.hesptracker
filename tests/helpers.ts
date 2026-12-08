@@ -169,6 +169,28 @@ export async function makeAgent(deps: Deps, userId: string, callsign = "TST"): P
   return { kind: "agent", userId, agentId, callsign };
 }
 
+// An OAuth client as Better Auth stores it, with each NOT NULL column. clientName null: the client
+// gave no name.
+export async function seedOAuthClient(deps: Deps, clientId: string, clientName: string | null): Promise<void> {
+  await rawQuery(
+    deps.db,
+    "INSERT INTO oauth_client (id, client_id, name, redirect_uris, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+    [randomUUID(), clientId, clientName, JSON.stringify(["http://127.0.0.1:9999/callback"]), deps.now().getTime(), deps.now().getTime()],
+  );
+}
+
+// A consent of the user to the client at the ISO time `at`. Better Auth stores the times as
+// milliseconds. The client must exist (foreign key).
+export async function seedConsent(deps: Deps, userId: string, clientId: string, at: string): Promise<void> {
+  const ms = Date.parse(at);
+  if (Number.isNaN(ms)) throw new Error(`seedConsent needs an ISO time: ${at}`);
+  await rawQuery(
+    deps.db,
+    "INSERT INTO oauth_consent (id, client_id, user_id, scopes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+    [randomUUID(), clientId, userId, JSON.stringify(["openid"]), ms, ms],
+  );
+}
+
 // An account "Main" of the actor's user on the platform, through the core: it adds its ACCOUNT_CREATED item.
 export function makeAccount(deps: Deps, actor: Actor, platformName = "Kraken"): Promise<AccountView> {
   return createAccount(deps, actor, { platformName, name: "Main" });

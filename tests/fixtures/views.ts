@@ -1,5 +1,5 @@
 // Sample data for the tests of the views. It is not real portfolio data.
-import type { ActivityView, OperationSnapshot, OperationView, Portfolio, PositionView, ValueSeries } from "@/core";
+import type { ActivityDetail, ActivityView, OperationSnapshot, OperationView, Portfolio, PositionView, ValueSeries } from "@/core";
 import type { Display } from "@/components/display";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -110,3 +110,12 @@ export const sampleOperations: OperationView[] = [
   operation({ id: "op-3", quantity: "1.25", amount: "3000", origin: "MANUAL", agentCallsign: null, activityId: null,
     asset: { id: "asset-ETH", source: "KRAKEN", symbol: "ETH", name: "Ethereum", assetClass: "CRYPTO" } }),
 ];
+
+export const sampleDetail: ActivityDetail = {
+  ...(sampleActivity[0] as ActivityDetail), canUndo: true, operations: [sampleOperations[0]],
+  toolCalls: [{ toolName: "add_operations", args: { requestId: "r-1", operations: [{ symbol: "BTC", quantity: "0.5" }] }, status: "OK", durationMs: 12, createdAt: minutesAgo(2) }],
+};
+
+export function sampleDetailOf(n: number): ActivityDetail {
+  return { ...sampleDetail, operations: Array.from({ length: n }, (_, i) => operation({ id: `op-${i + 1}`, quantity: `${i + 1}` })) };
+}

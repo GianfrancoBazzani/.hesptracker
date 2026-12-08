@@ -2,10 +2,11 @@ import { expect, test } from "vitest";
 import { ConsentView } from "@/components/views/consent-view";
 import { SignInView } from "@/components/views/sign-in-view";
 import { ActivityPageView } from "@/components/views/activity-page-view";
+import { ActivityItemView } from "@/components/views/activity-item-view";
 import { HoldingsView } from "@/components/views/holdings-view";
 import { OverviewView } from "@/components/views/overview-view";
 import {
-  count, emptyPortfolio, emptySeries, noop, renderView, sampleActivity, sampleDisplay, samplePortfolio,
+  count, emptyPortfolio, emptySeries, noop, noopAction, sampleDetail, sampleDetailOf, renderView, sampleActivity, sampleDisplay, samplePortfolio,
   samplePortfolioNoPrice, samplePortfolioOf, sampleOperations, sampleSeries,
 } from "../fixtures/views";
 
@@ -44,4 +45,15 @@ test("Activity page: the filter, the list, and the ledger with notes as plain te
   expect(a.html).toContain("20,000.00");
   expect(a.html).toContain("You"); expect(a.html).toContain("●");
   expect(a.html).toContain('id="ledger"'); expect(a.html).toContain("opsCursor=c2");
+});
+
+test("Activity item: the trace, the undo, and a maximum of 8 operations", () => {
+  const d = renderView(<ActivityItemView item={sampleDetail} showAll={false} onUndo={noopAction} display={sampleDisplay} />);
+  expect(d.sections).toBeLessThanOrEqual(3); expect(d.primaries).toBe(0);
+  expect(d.html).toContain("add_operations"); expect(d.html).toContain("12 ms"); expect(d.html).toContain("Undo");
+  expect(renderView(<ActivityItemView item={{ ...sampleDetail, canUndo: false }} showAll={false} onUndo={noopAction} display={sampleDisplay} />).html).not.toContain("Undo");
+  expect(d.html).not.toMatch(/Ask why|Approve|Reject/);
+  const big = renderView(<ActivityItemView item={sampleDetailOf(12)} showAll={false} onUndo={noopAction} display={sampleDisplay} />);
+  expect(count(big.html, 'data-row="operation"')).toBe(8); expect(big.html).toContain("all=1");
+  expect(count(renderView(<ActivityItemView item={sampleDetailOf(12)} showAll={true} onUndo={noopAction} display={sampleDisplay} />).html, 'data-row="operation"')).toBe(12);
 });

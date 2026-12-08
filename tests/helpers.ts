@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Actor, AgentActor, Amount, Deps } from "@/core";
+import { createAccount, type AccountView, type Actor, type AgentActor, type Amount, type Deps } from "@/core";
 import { createDb } from "@/db/client";
 import { migrate } from "@/db/migrate";
 import { rawQuery } from "@/db/raw";
@@ -165,6 +165,11 @@ export async function makeAgent(deps: Deps, userId: string, callsign = "TST"): P
     [agentId, userId, `test-client-${agentId}`, callsign, "Test agent", at, at],
   );
   return { kind: "agent", userId, agentId, callsign };
+}
+
+// An account "Main" of the actor's user on the platform, through the core: it adds its ACCOUNT_CREATED item.
+export function makeAccount(deps: Deps, actor: Actor, platformName = "Kraken"): Promise<AccountView> {
+  return createAccount(deps, actor, { platformName, name: "Main" });
 }
 
 // An operation input: BUY 1 BTC (KRAKEN) at 100 EUR, fee 0, on 2026-12-01T10:00:00Z, with the given changes.

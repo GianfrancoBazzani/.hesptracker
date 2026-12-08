@@ -19,3 +19,5 @@ export {
 } from "./activity";
 export type { OperationView } from "./operations/read";
 export { recordToolCall } from "./trace";
+export { getSettings, initTimeZone, updateSettings, type Settings } from "./settings";
+export { createAccount, createAccountInTx, listAccounts, type AccountView } from "./accounts";

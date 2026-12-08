@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Actor, AgentActor } from "@/core";
 import { createAccount, getSettings, initTimeZone, listAccounts, listActivity, updateSettings } from "@/core";
+import { setBaseCurrencyIfNull } from "@/db/queries/settings";
 import { rawQuery } from "@/db/raw";
 import { makeAccount, makeAgent, makeTestDeps, makeUser, type TestDeps } from "../helpers";
 
@@ -69,6 +70,45 @@ describe("settings, platforms, and accounts", () => {
     await expect(initTimeZone(deps, fresh.human, "Mars/Olympus")).rejects.toMatchObject({ code: "INVALID_FIELD" });
     await expect(initTimeZone(deps, agent, "America/Lima")).rejects.toMatchObject({ code: "NOT_ALLOWED" });
     expect((await getSettings(deps, fresh.human)).timeZone).toBeNull();
+  });
+
+  // Task 10 writes the operations. Here one row is written directly, then voided: a void does not
+  // unlock the base currency, or a user could mix amounts of two currencies with no visible error.
+  it("locks the base currency after the first operation, also when every operation is voided", async () => {
+    await updateSettings(deps, human, { baseCurrency: "EUR" });
+    const acc = await makeAccount(deps, human);
+    const assetId = "test-asset-btc";
+    await rawQuery(deps.db, "INSERT INTO asset (id, source, symbol, name, asset_class) VALUES (?, 'KRAKEN', 'BTC', 'Bitcoin', 'CRYPTO')", [
+      assetId,
+    ]);
+    const at = deps.now().toISOString();
+    await rawQuery(
+      deps.db,
+      `INSERT INTO operation (id, user_id, account_id, asset_id, type, quantity, unit_price, fee, currency, executed_at, origin, voided_at, created_at)
+       VALUES (?, ?, ?, ?, 'BUY', '1', '100', '0', 'EUR', ?, 'MANUAL', ?, ?)`,
+      ["test-op-1", human.userId, acc.id, assetId, at, at, at],
+    );
+    expect((await rawQuery(deps.db, "SELECT COUNT(*) AS n FROM operation WHERE voided_at IS NULL"))[0].n).toBe(0);
+
+    expect(await getSettings(deps, human)).toMatchObject({ baseCurrency: "EUR", baseCurrencyLocked: true });
+    await expect(updateSettings(deps, human, { baseCurrency: "USD" })).rejects.toMatchObject({ code: "BASE_CURRENCY_LOCKED" });
+    // the same value, in any case, is not a change
+    expect(await updateSettings(deps, human, { baseCurrency: "eur" })).toMatchObject({ baseCurrency: "EUR", baseCurrencyLocked: true });
+    // the lock is of this user only
+    expect((await getSettings(deps, fresh.human)).baseCurrencyLocked).toBe(false);
+  });
+
+  // The write path (Task 10, and the sync of plan 3) sets the base currency with this query. A real
+  // user has no row of settings (R12): an UPDATE alone would change nothing for that user.
+  it("sets the base currency only if it is empty, also for a user with no row of settings", async () => {
+    await setBaseCurrencyIfNull(deps.db, fresh.userId, "EUR");
+    expect((await getSettings(deps, fresh.human)).baseCurrency).toBe("EUR");
+    await setBaseCurrencyIfNull(deps.db, fresh.userId, "USD"); // already set: no change
+    expect((await getSettings(deps, fresh.human)).baseCurrency).toBe("EUR");
+
+    await updateSettings(deps, human, { timeZone: "Europe/Madrid" });
+    await setBaseCurrencyIfNull(deps.db, human.userId, "USDT"); // a row with no base currency: the other fields stay
+    expect(await getSettings(deps, human)).toMatchObject({ baseCurrency: "USDT", timeZone: "Europe/Madrid" });
   });
 
   it("finds a platform by its slug, and refuses a blank name", async () => {

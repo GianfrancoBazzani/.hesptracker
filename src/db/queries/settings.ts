@@ -39,3 +39,16 @@ export async function setTimeZoneIfNull(db: Db, userId: string, timeZone: string
     .values({ userId, timeZone })
     .onConflictDoUpdate({ target: userSettings.userId, set: { timeZone }, setWhere: isNull(userSettings.timeZone) });
 }
+
+// Sets the base currency only if the user has none, in one statement. It creates the row if it is
+// absent (R12). The write path of the operations calls it inside its transaction.
+export async function setBaseCurrencyIfNull(db: Db, userId: string, baseCurrency: string): Promise<void> {
+  await db
+    .insert(userSettings)
+    .values({ userId, baseCurrency })
+    .onConflictDoUpdate({
+      target: userSettings.userId,
+      set: { baseCurrency },
+      setWhere: isNull(userSettings.baseCurrency),
+    });
+}

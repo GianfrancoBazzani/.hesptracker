@@ -98,6 +98,7 @@ updateSettings(deps, actor, patch: Partial<{ baseCurrency: string; timeZone: str
 initTimeZone(deps, actor, timeZone: string): Promise<void>          // sets the time zone only if it is null
 createAccount(deps, actor, input: { platformName: string; name: string }): Promise<AccountView>
 createAccountInTx(tx, deps, actor, input: { platformName: string; name: string }): Promise<AccountView>   // the same rules, in the transaction of the caller
+setBaseCurrencyIfNull(tx, userId, currency: string): Promise<void>   // query of src/db/queries/settings.ts: one upsert that sets the base currency only if it is null; it creates the absent row (R12)
 listAccounts(deps, actor): Promise<AccountView[]>
 getClientName(deps, clientId: string): Promise<string | null>       // for the Consent page
 checkAgentAccess(deps, input: { userId: string; clientId: string }): Promise<void>   // throws AGENT_REMOVED
@@ -442,7 +443,7 @@ expect((await listActivity(deps, human, {})).items).toHaveLength(2);            
 ```
 
 - [ ] **Step 2: Run the test.** Expected: FAIL.
-- [ ] **Step 3: Implement.** `createAccount` calls `createAccountInTx` in one transaction, which writes the account and its item. `baseCurrencyLocked` is true if the user has an operation, void or not. `updateSettings` gives `BASE_CURRENCY_LOCKED` for a change of the base currency if the lock is true; Task 10 adds the test for that case.
+- [ ] **Step 3: Implement.** `createAccount` calls `createAccountInTx` in one transaction, which writes the account and its item. `baseCurrencyLocked` is true if the user has an operation, void or not. `updateSettings` gives `BASE_CURRENCY_LOCKED` for a change of the base currency if the lock is true; the same value, in any case, is not a change. Task 6 tests the lock with one voided operation row that the test writes directly; Task 10 tests it through the write path. Add the query `setBaseCurrencyIfNull(tx, userId, currency)` (one upsert with `setWhere` on a null base currency, as `setTimeZoneIfNull`); the write path of Task 10 and plan 3 Task 4 use it.
 - [ ] **Step 4: Run the test.** Expected: PASS. Commit: `✨ feat: add the settings, the platforms, and the accounts`.
 
 ### Task 7: Agents and callsigns
@@ -635,7 +636,7 @@ Sequence of `writeOperations`:
 3. For each `KRAKEN` asset of the operations that have no issue, call `resolveKrakenAsset`. `UNKNOWN_SYMBOL` is an error of that operation. Then call `ensureDailyPrices` one time for each asset, from the day of its earliest operation in the call. A `KRAKEN` asset is global, thus it can stay if the call writes nothing.
 4. Run the other checks below.
 5. If one error exists, give `rejected` with all the errors. If not, and one warning exists and `acceptWarnings` is not true, give `warnings` with all the warnings.
-6. In one transaction: create the absent `MANUAL` assets, insert the operations with the origin from the actor kind, add one `OPERATIONS_ADDED` item with the request id, set `activity_id` of the operations, and set the base currency if it is empty.
+6. In one transaction: create the absent `MANUAL` assets, insert the operations with the origin from the actor kind, add one `OPERATIONS_ADDED` item with the request id, set `activity_id` of the operations, and set the base currency if it is empty with `setBaseCurrencyIfNull(tx, userId, currency)` of `src/db/queries/settings.ts`. It is an upsert, because a real user has no row of settings (R12): a plain `UPDATE user_settings` changes nothing for that user, and the tests do not see it, because `makeUser` inserts a row. Do not call `updateSettings` here: it gives `NOT_ALLOWED` to an agent, and it opens its own transaction, which fails fast inside this one.
 
 Checks:
 - `ACCOUNT_NOT_FOUND`: the account is not an account of the user.
@@ -705,6 +706,18 @@ expect((await write(op({ accountId, quantity: "11", asset: { source: "KRAKEN", s
 // the first written operation sets the base currency, and then the currency is locked
 expect(await getSettings(deps, human)).toMatchObject({ baseCurrency: "EUR", baseCurrencyLocked: true });
 await expect(updateSettings(deps, human, { baseCurrency: "USD" })).rejects.toMatchObject({ code: "BASE_CURRENCY_LOCKED" });
+expect(await updateSettings(deps, human, { baseCurrency: "eur" })).toMatchObject({ baseCurrency: "EUR" });          // the same value is not a change
+// a real user has no row of settings (R12): the first write creates it; a void does not unlock the currency
+const solo = await makeUser(deps); const soloAgent = await makeAgent(deps, solo.userId);
+await rawQuery(deps.db, "DELETE FROM user_settings WHERE user_id = ?", [solo.userId]);
+const soloAccount = await makeAccount(deps, solo.human);
+const s1 = await addOperations(deps, soloAgent, { requestId: "solo-1", operations: [op({ accountId: soloAccount.id })], acceptWarnings: true });
+expect(s1.status).toBe("written");
+expect(await getSettings(deps, solo.human)).toMatchObject({ baseCurrency: "EUR", baseCurrencyLocked: true });
+await voidOperation(deps, soloAgent, s1.operations[0].id);                                                           // every operation of the user is void now
+expect(await getSettings(deps, solo.human)).toMatchObject({ baseCurrency: "EUR", baseCurrencyLocked: true });
+await expect(updateSettings(deps, solo.human, { baseCurrency: "USD" })).rejects.toMatchObject({ code: "BASE_CURRENCY_LOCKED" });
+expect(await updateSettings(deps, solo.human, { baseCurrency: "eur" })).toMatchObject({ baseCurrency: "EUR" });
 // the result, the item, and the author
 const w = await write(op({ accountId, quantity: "0.5", unitPrice: "40000", fee: "2" }));
 expect(w.operations[0]).toMatchObject({ origin: "AGENT", agentCallsign: "TST", activityId: w.activityId, quantity: "0.5", unitPrice: "40000", fee: "2", amount: "20000",

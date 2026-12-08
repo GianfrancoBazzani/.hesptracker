@@ -1,5 +1,5 @@
 // Sample data for the tests of the views. It is not real portfolio data.
-import type { ActivityView, OperationSnapshot, Portfolio, PositionView, ValueSeries } from "@/core";
+import type { ActivityView, OperationSnapshot, OperationView, Portfolio, PositionView, ValueSeries } from "@/core";
 import type { Display } from "@/components/display";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -93,4 +93,20 @@ export const sampleActivity: ActivityView[] = [
   { ...base("act-5", 200), actor: "HUMAN", agentCallsign: null, type: "OPERATION_RESTORED", data: change([snapshot({ id: "op-4" })]) },
   { ...base("act-6", 3000), actor: "AGENT", agentCallsign: "CLA", type: "AGENT_ADDED", data: { callsign: "CLA", name: "Claude" } },
   { ...base("act-7", 20000), actor: "HUMAN", agentCallsign: null, status: "FAILED", type: "AGENT_REMOVED", data: { callsign: "OLD", name: "Old" } },
+];
+
+const operation = (partial: Partial<OperationView>): OperationView => ({
+  id: "op-1", accountId: "acc-1", accountName: "Main",
+  asset: { id: "asset-BTC", source: "KRAKEN", symbol: "BTC", name: "Bitcoin", assetClass: "CRYPTO" },
+  type: "BUY", quantity: "0.5", unitPrice: "40000", fee: "0", amount: "20000", currency: "EUR",
+  executedAt: minutesAgo(30), origin: "AGENT", agentCallsign: "CLA", activityId: "act-1", note: null, voidedAt: null,
+  ...partial,
+});
+
+// One operation of each origin.
+export const sampleOperations: OperationView[] = [
+  operation({}),
+  operation({ id: "op-2", type: "SELL", quantity: "0.1", amount: "4100", origin: "SYNC", agentCallsign: null, voidedAt: minutesAgo(5) }),
+  operation({ id: "op-3", quantity: "1.25", amount: "3000", origin: "MANUAL", agentCallsign: null, activityId: null,
+    asset: { id: "asset-ETH", source: "KRAKEN", symbol: "ETH", name: "Ethereum", assetClass: "CRYPTO" } }),
 ];

@@ -1,11 +1,12 @@
 import { expect, test } from "vitest";
 import { ConsentView } from "@/components/views/consent-view";
 import { SignInView } from "@/components/views/sign-in-view";
+import { ActivityPageView } from "@/components/views/activity-page-view";
 import { HoldingsView } from "@/components/views/holdings-view";
 import { OverviewView } from "@/components/views/overview-view";
 import {
   count, emptyPortfolio, emptySeries, noop, renderView, sampleActivity, sampleDisplay, samplePortfolio,
-  samplePortfolioNoPrice, samplePortfolioOf, sampleSeries,
+  samplePortfolioNoPrice, samplePortfolioOf, sampleOperations, sampleSeries,
 } from "../fixtures/views";
 
 test("Sign-in and Consent: one primary button, the client name as plain text", () => {
@@ -30,4 +31,17 @@ test("Overview and Holdings", () => {
   expect(renderView(<OverviewView portfolio={samplePortfolioNoPrice} series={sampleSeries} period="1M" activity={[]} display={sampleDisplay} />).html).toContain("The total is incomplete");
   expect(count(renderView(<HoldingsView portfolio={samplePortfolioOf(12)} display={sampleDisplay} />).html, 'data-row="holding"')).toBe(12);
   expect(np.html).toContain("Changed by an agent. Not reviewed yet.");
+});
+
+test("Activity page: the filter, the list, and the ledger with notes as plain text", () => {
+  const note = "<script>alert(1)</script> **bold**";
+  const a = renderView(<ActivityPageView filter="ALL" items={sampleActivity} nextCursor={null}
+    operations={[{ ...sampleOperations[0], note }, ...sampleOperations.slice(1)]} nextOperationsCursor="c2" display={sampleDisplay} />);
+  expect(a.sections).toBe(3); expect(a.primaries).toBe(0);
+  expect(a.html).toContain("&lt;script&gt;alert(1)&lt;/script&gt; **bold**");
+  expect(a.html).not.toContain("<script>alert"); expect(a.html).not.toContain("<strong>");
+  expect(a.html).toContain("Broker"); expect(a.html).toContain("Manual"); expect(a.html).toContain("◆");
+  expect(a.html).toContain("20,000.00");
+  expect(a.html).toContain("You"); expect(a.html).toContain("●");
+  expect(a.html).toContain('id="ledger"'); expect(a.html).toContain("opsCursor=c2");
 });

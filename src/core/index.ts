@@ -47,3 +47,10 @@ export { getPortfolio, getPosition, type Portfolio, type PositionView } from "./
 export { computeValueSeries, getValueSeries, type Period, type ValueSeries } from "./series";
 export { getContext, type Context } from "./context";
 export { deleteUserAccount } from "./delete-user";
+export {
+  addConnection,
+  detectBaseCurrency,
+  listConnections,
+  removeConnection,
+  type ConnectionView,
+} from "./connections";

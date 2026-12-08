@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
 import type { ActivityDetail } from "@/core";
 import { StatusPill } from "../activity-list";

@@ -16,8 +16,8 @@ test("Num, ChangePill, and RelTime format by the rules of STYLE.md section 5", (
   expect(html(<Num value={0.8125} kind="crypto" />)).toContain("0.8125");
   expect(html(<Num value={null} kind="money" />)).toContain("—");
   expect(toNum(null)).toBeNull(); expect(toNum("1284330.12")).toBe(1284330.12);
-  expect(html(<ChangePill value={0.84} />)).toMatch(/bg-up-wash.*▲.*\+0\.84%/s);
-  expect(html(<ChangePill value={-0.42} />)).toMatch(/bg-down-wash.*▼.*−0\.42%/s);
+  expect(html(<ChangePill value={0.84} />)).toMatch(/bg-up-wash.*▲.*\+0\.84%/);
+  expect(html(<ChangePill value={-0.42} />)).toMatch(/bg-down-wash.*▼.*−0\.42%/);
   expect(html(<ChangePill value={-0.001} />)).not.toMatch(/wash|▼|−/);
   const madrid = { now: "2026-12-09T08:00:00.000Z", timeZone: "Europe/Madrid", locale: "en-US" };
   expect(html(<RelTime at="2026-12-08T23:30:00.000Z" display={madrid} full />)).toContain("2026-12-09 00:30");

@@ -1,5 +1,7 @@
 import { deleteUserData } from "@/db/queries/delete-user";
-import { CoreError, type Actor, type Deps } from "./index";
+import type { Actor } from "./actor";
+import type { Deps } from "./deps";
+import { CoreError } from "./errors";
 
 // The only function that deletes an activity item. Only the human can call it.
 export async function deleteUserAccount(deps: Deps, actor: Actor): Promise<void> {

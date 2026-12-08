@@ -287,7 +287,7 @@ expect(await inTransaction(deps.db, (tx) => adoptOperation(tx, deps, userId, { .
 - Test: `tests/core/connections.test.ts`
 
 **Interfaces:**
-- Consumes: `encryptSecret`, `scrub`, `ExchangeConnector`, `createAccountInTx`, `listAccounts`, `getSettings`, `addActivity`, `requireHuman`.
+- Consumes: `encryptSecret`, `scrub`, `ExchangeConnector`, `createAccountInTx`, `listAccounts`, `getSettings`, `setBaseCurrencyIfNull`, `addActivity`, `requireHuman`.
 - Produces: `addConnection`, `removeConnection`, `listConnections` of the contract.
 - Produces: `detectBaseCurrency(orders: ClosedOrder[]): string | null`. It gives the quote currency that occurs most frequently. With an equal count, it gives the quote of the most recent order. With no order, it gives null.
 - Produces in the queries: `acquireLock(db, userId, connectionId, now: string, lockMs: number): Promise<boolean>` (one conditional `UPDATE` that sets `locked_at` to `now` only if it is null or older than `lockMs`), and `releaseLock(db, userId, connectionId, lockedAt: string): Promise<void>` (it clears `locked_at` only if it still has the value of this run).
@@ -296,14 +296,14 @@ Sequence of `addConnection`:
 1. If the actor is not the human, give `NOT_ALLOWED`. A key must not come from an agent.
 2. Find the accounts of the user on the platform `kraken`. An `accountId` that is not one of them gives `ACCOUNT_NOT_FOUND`. With more than one account and no `accountId`, give `ACCOUNT_CHOICE_REQUIRED`. If the account already has a connection, give `CONNECTION_EXISTS`. With no account, step 4 creates one.
 3. Call `checkAndGetRecent(credentials, BASE_CURRENCY_SAMPLE)`. An error stops here, and nothing is stored. Before the function throws the error again, it writes the detail of the `cause` to `deps.log`, after `scrub` with the key and the secret. An error that is not a `CoreError` becomes `CoreError("INTERNAL", "Something went wrong.")`.
-4. In one transaction: if the user has no Kraken account, create one with the name `Kraken` through `createAccountInTx`; if the base currency is empty, set it from `detectBaseCurrency`; make the connection id; encrypt the key and the secret with that id; insert the connection; add a `CONNECTION_ADDED` item.
+4. In one transaction: if the user has no Kraken account, create one with the name `Kraken` through `createAccountInTx`; if the base currency is empty, set it from `detectBaseCurrency` with `setBaseCurrencyIfNull(tx, userId, currency)` of plan 1 (an upsert: a real user has no row of settings, R12, so a plain `UPDATE` changes nothing; do not call `updateSettings`, which opens its own transaction); make the connection id; encrypt the key and the secret with that id; insert the connection; add a `CONNECTION_ADDED` item.
 
 Other rules:
 - `removeConnection` gives `NOT_ALLOWED` if the actor is not the human, and `SYNC_ALREADY_RUNNING` if the lock of the connection is active. It deletes the row, thus the encrypted key, and adds a `CONNECTION_REMOVED` item. The operations stay.
 - `syncing` of `ConnectionView` is true if `locked_at` is newer than `SYNC_LOCK_MS`.
 - `lastError` is the text `<code>: <message>` that the run stored (Task 5).
 
-- [ ] **Step 1: Write the failing test.** `human` and `agent` are of a user with no account and no base currency. `two` is a user with two Kraken accounts; `two.second` is the id of the second one. `fresh` is a user with one account on a platform that is not Kraken (`fresh.brokerAccountId`).
+- [ ] **Step 1: Write the failing test.** `human` and `agent` are of a user with no account, no base currency, and no row of settings (delete the row that `makeUser` inserts, as a real user has none, R12). `two` is a user with two Kraken accounts; `two.second` is the id of the second one. `fresh` is a user with one account on a platform that is not Kraken (`fresh.brokerAccountId`).
 
 ```ts
 expect(detectBaseCurrency([k("a", "BTC", "EUR", "BUY", "1"), k("b", "BTC", "USD", "BUY", "1"), k("c", "ETH", "EUR", "BUY", "1")])).toBe("EUR");

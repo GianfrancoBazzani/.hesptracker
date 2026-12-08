@@ -1,9 +1,38 @@
-import type { Db } from "@/core";
+import { eq, inArray } from "drizzle-orm";
+import { inTransaction, type Db } from "../client";
+import {
+  auth_account,
+  oauthAccessToken,
+  oauthClient,
+  oauthConsent,
+  oauthRefreshToken,
+  session,
+  user,
+} from "../auth-schema";
+import { account, activity, agent, asset, exchangeConnection, operation, price, toolCall, userSettings } from "../schema";
 
-// stub: plan 1 gives the schema and inTransaction. Then this deletes, in one transaction, each record of the user:
-// the tool calls, the operations, the exchange connections, the activity, the agents, the accounts, the settings,
-// the MANUAL assets of the user, the OAuth tokens and consents, the sessions, the linked accounts, and the user.
+// Deletes, in one transaction, each record of the user: the tool calls, the operations, the exchange
+// connections, the activity, the agents, the accounts, the settings, the MANUAL assets of the user (and
+// their prices), the OAuth tokens, consents and clients, the sessions, the linked accounts, and the user.
+// Children go first: on a remote database the foreign keys may be off, so no row relies on a cascade.
 export async function deleteUserData(db: Db, userId: string): Promise<void> {
-  void db; void userId;
-  throw new Error("Plan 1 is not merged.");
+  await inTransaction(db, async (tx) => {
+    const manualAssets = tx.select({ id: asset.id }).from(asset).where(eq(asset.ownerUserId, userId));
+    await tx.delete(toolCall).where(eq(toolCall.userId, userId));
+    await tx.delete(operation).where(eq(operation.userId, userId));
+    await tx.delete(exchangeConnection).where(eq(exchangeConnection.userId, userId));
+    await tx.delete(activity).where(eq(activity.userId, userId));
+    await tx.delete(agent).where(eq(agent.userId, userId));
+    await tx.delete(account).where(eq(account.userId, userId));
+    await tx.delete(userSettings).where(eq(userSettings.userId, userId));
+    await tx.delete(price).where(inArray(price.assetId, manualAssets));
+    await tx.delete(asset).where(eq(asset.ownerUserId, userId));
+    await tx.delete(oauthAccessToken).where(eq(oauthAccessToken.userId, userId));
+    await tx.delete(oauthRefreshToken).where(eq(oauthRefreshToken.userId, userId));
+    await tx.delete(oauthConsent).where(eq(oauthConsent.userId, userId));
+    await tx.delete(oauthClient).where(eq(oauthClient.userId, userId));
+    await tx.delete(session).where(eq(session.userId, userId));
+    await tx.delete(auth_account).where(eq(auth_account.userId, userId));
+    await tx.delete(user).where(eq(user.id, userId));
+  });
 }

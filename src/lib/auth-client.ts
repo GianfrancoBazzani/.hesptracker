@@ -1,10 +1,8 @@
-// stub: plan 1 replaces this file with the client of Better Auth (plan 1, Task 2).
-const notBuilt = async (): Promise<never> => {
-  throw new Error("Plan 1 is not merged.");
-};
+import { oauthProviderClient } from "@better-auth/oauth-provider/client";
+import { createAuthClient } from "better-auth/react";
 
-export const authClient = {
-  signIn: { social: (_: { provider: "github"; callbackURL?: string }) => notBuilt() },
-  oauth2: { consent: (_: { accept: boolean }) => notBuilt() },
-  signOut: () => notBuilt(),
-};
+// The auth client of the pages. Its OAuth plugin carries the authorization request of an MCP
+// client through the sign-in and the consent, and moves the browser to the next step.
+export const authClient = createAuthClient({
+  plugins: [oauthProviderClient()],
+});

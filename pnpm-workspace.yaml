@@ -1,0 +1,6 @@
+allowBuilds:
+  bufferutil: false
+  ccxt: false
+  esbuild: false
+  sharp: false
+  unrs-resolver: false

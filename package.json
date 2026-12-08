@@ -1,7 +1,8 @@
 {
   "name": "hesptracker",
+  "version": "0.1.0",
   "private": true,
-  "packageManager": "pnpm@10.34.9",
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -9,22 +10,40 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/db/migrate-cli.ts",
     "check:style": "node scripts/check-style.mjs"
   },
   "dependencies": {
-    "next": "^16.5.1",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "@better-auth/cimd": "^1.7.30",
+    "@better-auth/mcp": "^1.7.30",
+    "@better-auth/oauth-provider": "^1.7.30",
+    "@libsql/client": "^0.18.0",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "better-auth": "^1.7.30",
+    "ccxt": "^4.5.96",
+    "decimal.js": "^10.6.0",
+    "drizzle-orm": "^0.45.4",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.3.5",
-    "@types/node": "^26.6.11",
-    "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "eslint": "^9.39.5",
-    "eslint-config-next": "^16.5.1",
-    "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.3",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.1",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
     "vitest": "^5.1.2"
-  }
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@12.10.1"
 }

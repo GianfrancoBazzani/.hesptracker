@@ -23,6 +23,30 @@ On top of the MCP server, .hespTracker includes a UI where you can create agents
 
 ## Getting started
 
+### Prerequisites
+
+- [Node.js](https://nodejs.org) 22 (the version of `.nvmrc`; with nvm: `nvm use`).
+- pnpm, through Corepack: `corepack enable`. Corepack installs the version of the field `packageManager` of `package.json`.
+
+### Install and run
+
+1. Install the dependencies: `pnpm install`.
+2. Copy `.env.example` to `.env.local`, and fill in each value. Each comment of the file says what the value is and how to make it. Never commit `.env.local`.
+3. Run the application: `pnpm dev`, then open `http://localhost:3000`.
+
+The server code checks the variables when it loads (`src/lib/env.ts`). If one is absent or invalid, it stops and names the variable, but never shows its value.
+
+### Checks
+
+Run these before each pull request. CI runs them on each pull request.
+
+```bash
+pnpm lint        # ESLint, with the boundary rule of the core
+pnpm typecheck   # tsc --noEmit
+pnpm test        # all the tests (Vitest)
+pnpm build       # the production build; it needs the variables of .env.example
+```
+
 ## Team
 
 - Francisco Rodriguez-Carretero Roldan ([@Flamyon](https://github.com/Flamyon))

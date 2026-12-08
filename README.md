@@ -92,10 +92,10 @@ The build has three parts, each with its own plan.
 | Part | Plan | State |
 | --- | --- | --- |
 | 1. Core and MCP server | [plan 1](docs/superpowers/plans/2026-12-08-hesptracker-1-core-mcp.md) | Built (Tasks 1 to 16): the skeleton and CI, the environment check, the database and its queue, the auth with the allowlist and the Sign-in and Consent pages, the MCP route with its access check and its rate limit, the activity record, the settings and accounts, the Kraken price provider and the asset catalogue, the agent records, the positions, the write of operations with its errors, warnings, and request ids, the void and the restore, the undo, the price update, the portfolio and position reads, the context, the value series, the price job route, the eight MCP tools with their trace, and the tests of the isolation of the users and of the full loop. Left: the checks by hand on the deploy (the owner; see [Checks by hand after the deploy](#checks-by-hand-after-the-deploy)). |
-| 2. Dashboard | [plan 2](docs/superpowers/plans/2026-12-08-hesptracker-2-dashboard.md) | Not started |
+| 2. Dashboard | [plan 2](docs/superpowers/plans/2026-12-08-hesptracker-2-dashboard.md) | Built (Tasks 1 to 10): the tokens, the fonts, the theme, and the style checks, the base components, the application shell with the command palette, the Overview, Holdings, Activity, Activity item (with the trace and the undo), Agents, Position, and Settings pages, and the deletion of a user account. Left: the checks by hand on the deploy (checks 2, 3, and 5 of the spec, and the keyboard, zoom, and theme checks of `STYLE.md` section 15). |
 | 3. Sync with Kraken | [plan 3](docs/superpowers/plans/2026-12-08-hesptracker-3-sync.md) | Not started |
 
-The MCP tools of the first version are built: `get_context`, `search_assets`, `create_account`, `add_operations`, `list_operations`, `void_operation`, `restore_operation`, and `get_portfolio` (`src/mcp/tools/`). Each tool calls one core function. The server sends the agent an `instructions` text with the sequence above and the rules: decimal strings, times with their offset, a new request id for each new write, no arithmetic, and each warning told to the user. The undo and the review are core functions; the dashboard pages that call them come with plan 2.
+The MCP tools of the first version are built: `get_context`, `search_assets`, `create_account`, `add_operations`, `list_operations`, `void_operation`, `restore_operation`, and `get_portfolio` (`src/mcp/tools/`). Each tool calls one core function. The server sends the agent an `instructions` text with the sequence above and the rules: decimal strings, times with their offset, a new request id for each new write, no arithmetic, and each warning told to the user. The undo and the review are core functions; the Activity item page of the dashboard calls them.
 
 ## Reference apps
 
@@ -220,7 +220,7 @@ You need accounts on GitHub, [Turso](https://turso.tech) (with the `turso` CLI),
 
 ## Checks by hand after the deploy
 
-The owner does these checks on the deploy, after the steps above, and writes the results in the pull request. They are the checks by hand 1, 4, 5, 6, 7, and 8 of the spec (section 12): each depends more on Better Auth, on the host, or on Kraken than on our code, thus no automated test does them. Check 2 and check 3 wait for the pages of plan 2. Check 9 waits for the sync of plan 3.
+The owner does these checks on the deploy, after the steps above, and writes the results in the pull request. They are the checks by hand 1, 4, 5, 6, 7, and 8 of the spec (section 12): each depends more on Better Auth, on the host, or on Kraken than on our code, thus no automated test does them. Check 2 and check 3 use the pages of plan 2 (its Tasks 6 and 7 give the steps). Check 9 waits for the sync of plan 3.
 
 `<BETTER_AUTH_URL>` is the URL of the deploy. The SQL commands read the Turso database: `turso db shell hesptracker "<sql>"`.
 

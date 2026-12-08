@@ -232,6 +232,7 @@ Rules for all the tables:
 - A tool input gives each amount as a decimal string. A tool result and a page get each amount as a raw decimal string.
 - Only the `<Num>` component of `STYLE.md` formats an amount for the screen.
 - **[Decided]** A page changes a decimal string to a number only in the call of `<Num>`, for the display. A page does no arithmetic with it.
+- **[Decided]** The one exception is the chart: it changes each value to a number to calculate the coordinates of its line, and no number of that geometry shows as text (the owner approved it on 2026-12-08).
 
 ### 6.4 Currency
 

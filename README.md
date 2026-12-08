@@ -94,7 +94,7 @@ The MCP tools of the steps above (`get_context`, `search_assets`, `add_operation
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org) 22.18 or later (`.nvmrc` holds `22`; with nvm: `nvm use`). `package.json` sets `engines.node` to `>=22.18`, because `src/db/migrate.ts` runs its command only when `import.meta.main` is set, and Node has it from 22.18.
+- [Node.js](https://nodejs.org) 22.18 or later (`.nvmrc` holds `22`; with nvm: `nvm use`). `package.json` sets `engines.node` to `>=22.18`, and CI uses Node 22.
 - pnpm, through Corepack: `corepack enable`. Corepack installs the version of the field `packageManager` of `package.json`.
 
 ### Install and run

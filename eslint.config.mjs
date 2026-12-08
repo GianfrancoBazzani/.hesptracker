@@ -16,7 +16,7 @@ const coreMessage =
 const coreBoundary = [
   drizzleOutsideDb,
   {
-    group: ["next", "next/*", "react", "react-dom", "@modelcontextprotocol/*"],
+    group: ["next", "next/*", "react", "react/*", "react-dom", "react-dom/*", "@modelcontextprotocol/*"],
     message: coreMessage,
   },
   {

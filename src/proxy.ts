@@ -10,5 +10,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Not the Sign-in page, the API routes, the OAuth metadata, or the static files.
-  matcher: ["/((?!sign-in|api/|\\.well-known/|_next/static|_next/image|favicon\\.ico).*)"],
+  matcher: ["/((?!sign-in(?:/|$)|api/|\\.well-known/|_next/static|_next/image|favicon\\.ico).*)"],
 };

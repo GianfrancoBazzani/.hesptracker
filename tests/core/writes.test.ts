@@ -180,6 +180,30 @@ describe("the write path of the operations", () => {
     expect(await countOperationsOfRequest("r9")).toBe(1);
   });
 
+  it("gets the close of each day of the call before the price check, also in a gap of the stored prices (R34)", async () => {
+    // An older close is stored, and none for the day of the operation: the provider has that day.
+    await seedPrice(deps, { source: "KRAKEN", symbol: "BTC", currency: "EUR", date: "2026-06-01", close: "60000" });
+    deps.prices.daily("BTC", "EUR", { "2026-12-01": "80000" });
+    // 800000 is 10 times the close 80000 of 2026-12-01: the total entered as the unit price
+    expect(await issueOf(op({ accountId, quantity: "17", unitPrice: "800000", executedAt: "2026-12-01T10:00:00Z" }))).toMatchObject({
+      code: "PRICE_FAR_FROM_MARKET",
+      message: expect.stringContaining("80000 EUR of 2026-12-01"),
+    });
+    expect(deps.prices.calls).toContain("getDailyPrices:BTC/EUR:2026-12-01");
+
+    // A call with an older operation and one of the current day: the current day gets its price too.
+    deps.prices.daily("ETH", "EUR", { "2026-12-03": "100" });
+    expect(
+      await addOperations(deps, agent, {
+        requestId: "mixed-days",
+        operations: [
+          op({ accountId, asset: eth, quantity: "2", unitPrice: "100", executedAt: "2026-12-03T10:00:00Z" }),
+          op({ accountId, asset: eth, quantity: "3", unitPrice: "1", executedAt: "2026-12-08T09:00:00Z" }), // the fake gives 100 now
+        ],
+      }),
+    ).toMatchObject({ status: "warnings", warnings: [{ index: 1, code: "PRICE_FAR_FROM_MARKET" }] });
+  });
+
   // The next call of getDailyPrices waits until release(); `reached` resolves when it starts.
   function holdNextDailyPrices() {
     const original = deps.prices.getDailyPrices.bind(deps.prices);

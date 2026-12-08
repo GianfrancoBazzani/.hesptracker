@@ -70,6 +70,7 @@ The code computes. It validates each field, finds possible duplicates, writes th
 - A price comes from Kraken. A `MANUAL` asset has no price. A write of a `KRAKEN` asset in a currency with no stored price of that pair asks Kraken first: if Kraken does not quote the pair, the operation gets `UNKNOWN_SYMBOL`. A position with no price has no market value, and the totals say that they are incomplete.
 - A read of the portfolio or of a position updates the prices of the user first, if the price of the current UTC day of an open `KRAKEN` position is absent or older than 15 minutes. If Kraken fails, the read gives the stored prices.
 - A price is stale (`priceStale`) if it is the close of a past UTC day, or if it is older than 15 minutes. The read shows the stale price with its time; it does not invent a value.
+- Before its checks, a write gets from Kraken the close of each past UTC day of its operations that has no stored close, and the current price if an operation is on the current UTC day. The warning of a unit price far from the market price uses them.
 - The value series uses the stored prices only; it does not start a price update. A day with no close uses the most recent close before it. If an asset has no close on or before a day, the series is incomplete.
 
 ### Security, in short

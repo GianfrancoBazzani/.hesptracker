@@ -22,7 +22,7 @@ import type { Deps } from "../deps";
 import { CoreError } from "../errors";
 import { MAX_OPERATIONS_PER_WRITE } from "../limits";
 import type { PositionInput } from "../positions";
-import { ensureDailyPrices } from "../prices";
+import { ensurePricesOfDays } from "../prices";
 import { localDay, utcDay } from "../time";
 import { amountOf, toOperationView, type OperationView } from "./read";
 import {
@@ -151,15 +151,16 @@ export async function writeOperations(
       fail(candidate, "UNKNOWN_SYMBOL", `The price provider does not know ${symbol} in ${candidate.op.currency}. Call search_assets to find the symbol.`);
     else candidate.assetId = assetId;
   }
-  const earliestDay = new Map<string, string>();
+  // The UTC days of the operations of each asset: the price check needs the close of each (R34).
+  const daysOfAsset = new Map<string, string[]>();
   for (const candidate of valid()) {
     if (candidate.op.asset.source !== "KRAKEN" || candidate.assetId === null) continue;
-    const day = utcDay(candidate.op.executedAt);
-    const known = earliestDay.get(candidate.assetId);
-    if (known === undefined || day < known) earliestDay.set(candidate.assetId, day);
+    const days = daysOfAsset.get(candidate.assetId) ?? [];
+    days.push(utcDay(candidate.op.executedAt));
+    daysOfAsset.set(candidate.assetId, days);
   }
   if (currencies.currency !== null)
-    for (const [assetId, day] of earliestDay) await ensureDailyPrices(deps, assetId, currencies.currency, day);
+    for (const [assetId, days] of daysOfAsset) await ensurePricesOfDays(deps, assetId, currencies.currency, days);
 
   // 4. The other checks.
   const accounts = new Map((await listAccountRows(deps.db, userId)).map((account) => [account.id, account.name]));

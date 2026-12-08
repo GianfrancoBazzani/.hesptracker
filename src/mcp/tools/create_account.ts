@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { createAccount, type AccountView } from "@/core";
+import type { AccountView } from "@/core";
+import { createAccountWithItem } from "@/core/accounts";
 import type { ToolDef } from "./tool-def";
 
 const input = z.object({
@@ -16,7 +17,12 @@ export const createAccountTool: ToolDef<z.infer<typeof input>, AccountView> = {
   inputSchema: input,
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   async run(deps, actor, { platformName, name }) {
-    const account = await createAccount(deps, actor, { platformName, name });
-    return { structured: account, text: `Created the account ${account.name} on ${account.platform.name} (account id ${account.id}).` };
+    // The id of the ACCOUNT_CREATED item links this call to the item, as its trace (spec 7.5).
+    const { account, activityId } = await createAccountWithItem(deps, actor, { platformName, name });
+    return {
+      structured: account,
+      text: `Created the account ${account.name} on ${account.platform.name} (account id ${account.id}).`,
+      activityId,
+    };
   },
 };

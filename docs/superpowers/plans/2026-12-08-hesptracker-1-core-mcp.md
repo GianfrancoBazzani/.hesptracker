@@ -948,6 +948,7 @@ buildServer(deps: Deps, claims: { userId: string; clientId: string }): McpServer
 
 Rules:
 - Each `run` calls one core function. A tool file imports no query and holds no rule.
+- A write tool gives the id of the activity item that it added as `activityId`, so that `runTool` links the call to the item as its trace (spec 7.5). `create_account` calls the internal core variant `createAccountWithItem` of `src/core/accounts.ts`, which gives `{ account, activityId }`; the contract functions `createAccount` and `createAccountInTx` keep their result `AccountView` (final review, F2).
 - The input schema of a tool gives the shape only: each amount and each time is a string with no pattern. The core does the validation, so that the agent gets all the issues with their codes.
 - `runTool` does these steps: parse the input with Zod; call `run`; record the call with `recordToolCall`; give the result. The record holds the parsed input, thus an unknown field of the agent is not stored. If the parse fails, the record holds only the paths of the issues, and the result is `INVALID_FIELD`.
 - A `CoreError` gives `isError: true` and the text `<code>: <message>`. The tool `add_operations` sets `isError` for the status `rejected` or `warnings`, with all the issues in the structured result. Thus a call that does not write adds no item.

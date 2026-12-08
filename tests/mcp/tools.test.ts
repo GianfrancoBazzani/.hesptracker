@@ -89,6 +89,17 @@ describe("the MCP tools", () => {
     expect(missing).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringMatching(/^NOT_FOUND: /) }] });
   });
 
+  it("links the create_account call to its ACCOUNT_CREATED item, as the trace of the item (F2)", async () => {
+    const res = await runTool(deps, agent, "create_account", { platformName: "Kraken", name: "Savings" });
+    expect(res.isError).toBeUndefined();
+    const [row] = await rawQuery(deps.db, "SELECT id FROM activity WHERE user_id = ? AND type = 'ACCOUNT_CREATED' AND agent_id = ?", [
+      userId,
+      agent.agentId,
+    ]);
+    const item = await getActivityItem(deps, human, String(row.id));
+    expect(item.toolCalls).toMatchObject([{ toolName: "create_account", status: "OK", args: { platformName: "Kraken", name: "Savings" } }]);
+  });
+
   it("names each position with an incomplete history in the text of get_portfolio", async () => {
     // Buy 1 DOT, sell 1 DOT, void the buy: the sale is larger than the held quantity.
     deps.prices.current("DOT", "EUR", "5");

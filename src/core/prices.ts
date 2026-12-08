@@ -25,6 +25,16 @@ type PricePair = { assetId: string; symbol: string; currency: string; firstDay: 
 // - It writes the current price in the row of the current UTC day.
 // A failure for one asset adds 1 to `failed`, goes to the log, and does not stop the others.
 export async function refreshPrices(deps: Deps, scope: { userId?: string }): Promise<{ updated: number; failed: number }> {
+  return refreshPricesUntil(deps, scope, null);
+}
+
+// refreshPrices with a stop signal (R36): after the signal aborts, no pair starts, and no price
+// that a provider call gives later is written. The read uses it for its time budget.
+export async function refreshPricesUntil(
+  deps: Deps,
+  scope: { userId?: string },
+  signal: AbortSignal | null,
+): Promise<{ updated: number; failed: number }> {
   const rows =
     scope.userId === undefined
       ? await listKrakenOperationsOfAllUsers(deps.db)
@@ -32,8 +42,9 @@ export async function refreshPrices(deps: Deps, scope: { userId?: string }): Pro
   let updated = 0;
   let failed = 0;
   for (const pair of openPairs(rows)) {
+    if (signal?.aborted) break;
     try {
-      await refreshPair(deps, pair);
+      await refreshPair(deps, pair, signal);
       updated += 1;
     } catch (error) {
       failed += 1;
@@ -78,8 +89,8 @@ function openPairs(rows: KrakenOperationRow[]): PricePair[] {
   );
 }
 
-// Updates one pair. Each failure throws: the caller counts it.
-async function refreshPair(deps: Deps, pair: PricePair): Promise<void> {
+// Updates one pair. Each failure throws: the caller counts it. After the signal aborts, it writes nothing.
+async function refreshPair(deps: Deps, pair: PricePair, signal: AbortSignal | null): Promise<void> {
   const { assetId, symbol, currency } = pair;
   const now = deps.now();
   const today = utcDay(now.toISOString());
@@ -88,6 +99,7 @@ async function refreshPair(deps: Deps, pair: PricePair): Promise<void> {
 
   if (fromDay < today) {
     const closes = await deps.prices.getDailyPrices(symbol, currency, fromDay);
+    if (signal?.aborted) return;
     const fetchedAt = now.toISOString();
     await upsertPrices(
       deps.db,
@@ -98,6 +110,7 @@ async function refreshPair(deps: Deps, pair: PricePair): Promise<void> {
   }
 
   const current = await deps.prices.getCurrentPrice(symbol, currency);
+  if (signal?.aborted) return;
   if (current === null)
     throw new CoreError("UNKNOWN_SYMBOL", `The price provider does not know ${symbol} in ${currency}; its price stays as it is.`);
   await upsertPrices(deps.db, [{ assetId, currency, date: today, close: current.price, fetchedAt: current.at }]);

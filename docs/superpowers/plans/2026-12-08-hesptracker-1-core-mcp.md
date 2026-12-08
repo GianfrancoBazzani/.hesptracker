@@ -807,7 +807,7 @@ Rules of `refreshPrices`:
 - A failure for one asset adds 1 to `failed` and does not throw.
 
 Rules of the reads:
-- If the row of the current day of an open `KRAKEN` position is absent or older than `PRICE_MAX_AGE_MS`, call `refreshPrices(deps, { userId })` first.
+- If the row of the current day of an open `KRAKEN` position is absent or older than `PRICE_MAX_AGE_MS`, call `refreshPrices(deps, { userId })` first. R36: the read runs this update through the internal variant `refreshPricesUntil(deps, { userId }, signal)` with a total time budget of `READ_REFRESH_BUDGET_MS` (3 s, in `limits.ts`). At the end of the budget the read aborts the signal, logs it, and continues: the pairs that the update did not reach keep their stored prices and show `priceStale`, and a late answer of the provider writes nothing. The price job calls `refreshPrices` with no budget.
 - `price` is the row of the most recent day. `priceStale` is true if the most recent row is a past UTC day, or if `priceAt` is older than `PRICE_MAX_AGE_MS` after the update (R27).
 - `marketValue = quantity × price`. `unrealized = marketValue − invested`. `weight = marketValue ÷ totals.marketValue × 100`.
 - `dayChange = quantity × (close of the current UTC day − close of the day before)`. `dayChangePct = dayChange ÷ (quantity × close of the day before) × 100`. If one of the two rows is absent, the two values are null.

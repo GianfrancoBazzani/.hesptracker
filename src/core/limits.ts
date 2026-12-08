@@ -14,6 +14,10 @@ export const PRICE_WARNING_RATIO = 2;
 // The MCP calls in MCP_RATE_WINDOW_MS for each user and agent.
 export const MCP_RATE_LIMIT = 60;
 export const MCP_RATE_WINDOW_MS = 60 * 1000;
+// The total time of the price update of a read (getPortfolio, getPosition). The pairs that it does
+// not update in this time keep their stored prices, which the read shows as stale (R36). The price
+// job has no budget.
+export const READ_REFRESH_BUDGET_MS = 3000;
 // One call to the price provider, and the tries of a call that fails with a network error.
 export const PROVIDER_TIMEOUT_MS = 10000;
 export const PROVIDER_TRIES = 3;

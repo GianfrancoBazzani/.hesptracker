@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addOperations,
   getContext,
@@ -11,6 +11,7 @@ import {
   voidOperation,
 } from "@/core";
 import type { Actor, OperationInput } from "@/core";
+import { READ_REFRESH_BUDGET_MS } from "@/core/limits";
 import { rawQuery } from "@/db/raw";
 import { makeAccount, makeAgent, makeTestDeps, makeUser, op, seedPrice, type TestDeps } from "../helpers";
 
@@ -214,6 +215,39 @@ describe("the price update and the portfolio reads", () => {
     expect(await mark()).toBe(true);
     await voidOperation(deps, human, late.operations[0].id);
     expect(await mark()).toBe(false);
+  });
+
+  it("gives the stored prices when the update of a read passes its time budget (R36, F11)", async () => {
+    // The user holds 1 ETH; the close of 2026-12-07 (2400) is stored and complete, thus the update
+    // of the read asks only the current price. The provider accepts that call and does not answer.
+    const { human } = await makeUser(deps);
+    const accountId = (await makeAccount(deps, human)).id;
+    const write1 = await write(human, op({ accountId, asset: { source: "KRAKEN", symbol: "ETH" }, quantity: "1", unitPrice: "2000", executedAt: "2026-12-02T10:00:00Z" }));
+    const ethId = write1.operations[0].asset.id;
+    await seedPrice(deps, { source: "KRAKEN", symbol: "ETH", currency: "EUR", date: "2026-12-07", close: "2400" });
+    let reached!: () => void;
+    const started = new Promise<void>((resolve) => (reached = resolve));
+    let answer!: (value: { price: string; at: string }) => void;
+    deps.prices.getCurrentPrice = () => {
+      reached();
+      return new Promise((resolve) => (answer = resolve));
+    };
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const read = getPortfolio(deps, human);
+      await started;
+      await vi.advanceTimersByTimeAsync(READ_REFRESH_BUDGET_MS);
+      expect((await read).positions[0]).toMatchObject({ price: "2400", priceStale: true, priceAt: "2026-12-08T01:00:00.000Z" });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(deps.logLines.some((line) => line.includes('"level":"error"') && line.includes("budget"))).toBe(true);
+
+    // A late answer writes nothing: the update stopped at the end of the budget.
+    answer({ price: "9999", at: deps.now().toISOString() });
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
+    expect(await storedCloses(ethId, "EUR")).toEqual({ "2026-12-07": "2400" });
   });
 
   it("marks a past day's close as stale, also if it was fetched a minute ago (R27)", async () => {

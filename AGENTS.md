@@ -67,7 +67,7 @@ The product fails, even if it operates, if one of these anti-goals occurs:
 
 ## Structure of the source
 
-Part 1 of the build is in progress. Tasks 1 to 15 of plan 1 are built. The lines below say which folders the later tasks and plans fill.
+Part 1 of the build is built: Tasks 1 to 16 of plan 1. Only the checks by hand on the deploy wait for the owner (`README.md`). The lines below also say which folders plans 2 and 3 fill.
 
 ```
 src/
@@ -87,7 +87,7 @@ tests/
   setup.ts         sets a test value for each environment variable, before each test file
   helpers.ts       temporary database, fixed clock, fake price provider, test users, agents, accounts, and prices
   fixtures/kraken/ recorded public responses of Kraken; no test calls Kraken
-  core/ db/ lib/ providers/ routes/   the tests, by layer
+  core/ db/ lib/ mcp/ providers/ routes/   the tests, by layer; core/isolation.test.ts (two users) and core/full-loop.test.ts (the full loop of spec 12)
 scripts/
   record-kraken-public.ts   records the fixtures of Kraken again (public market data, no key)
 ```
@@ -114,6 +114,7 @@ Use Node.js 22.18 or later (`.nvmrc` holds `22`, CI uses Node 22, and `engines.n
 | `pnpm install` | Install the dependencies. CI uses `pnpm install --frozen-lockfile`. |
 | `pnpm dev` | Run the application on `http://localhost:3000`. It needs a `.env.local` (copy `.env.example`). |
 | `pnpm build` | Build the application. It needs the variables of `.env.example`. |
+| `pnpm start` | Run the build of `pnpm build` on `http://localhost:3000`. It needs the same variables. |
 | `pnpm test` | Run all the tests. |
 | `pnpm test tests/lib/env.test.ts` | Run one test file. |
 | `pnpm lint` | Run ESLint, with the boundary rule of the core. |
@@ -173,6 +174,7 @@ When you add a command, write it in this section in the same pull request.
 - No test calls Kraken. The connector and the provider use recorded responses.
 - A test is in the set only if it protects an anti-goal, the arithmetic, or a rule that an agent or the sync can break with no visible error (spec, section 12).
 - Work out the expected values of a calculation independently of the code.
+- A new tool, or a new core function that takes an id, needs a case in `tests/core/isolation.test.ts`: user B calls it with the ids of user A. The test fails if a tool has no case. `snapshotOfUser` finds each table with a user column by itself.
 - Errors must be visible. Each error of the core has a stable code and a message.
 - Each pull request runs the lint, the type check, the checks of `STYLE.md` section 16.7, and all the tests.
 

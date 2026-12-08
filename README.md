@@ -79,7 +79,7 @@ The code computes. It validates each field, finds possible duplicates, writes th
 - The human can remove an agent. The removal revokes its tokens and its consent, and the MCP route refuses its token on the next call (401).
 - Each agent makes at most 60 tool calls in 60 seconds. Above the limit, the MCP route gives a 429 status with `Retry-After: 60`. The limit is for each agent: a different agent of the same user is not stopped.
 - The MCP layer records each tool call (the tool, the parsed input, the status, and the duration) as the trace of the activity item. An input that does not parse is recorded with only the names of its incorrect fields.
-- Each query on a user table filters on the user id.
+- Each query on a user table filters on the user id. A test with two users (`tests/core/isolation.test.ts`) calls each core function and each tool of user B with the ids of user A, and checks that user B gets nothing of user A and that no record of user A changes.
 - The secrets are environment variables. The application checks them when it loads. None is in the repository.
 - An exchange key never goes through the conversation, a tool, or a log. It goes in through the settings page only (later part).
 
@@ -89,11 +89,11 @@ The build has three parts, each with its own plan.
 
 | Part | Plan | State |
 | --- | --- | --- |
-| 1. Core and MCP server | [plan 1](docs/superpowers/plans/2026-12-08-hesptracker-1-core-mcp.md) | In progress. Built (Tasks 1 to 15): the skeleton and CI, the environment check, the database and its queue, the auth with the allowlist and the Sign-in and Consent pages, the MCP route with its access check and its rate limit, the activity record, the settings and accounts, the Kraken price provider and the asset catalogue, the agent records, the positions, the write of operations with its errors, warnings, and request ids, the void and the restore, the undo, the price update, the portfolio and position reads, the context, the value series, the price job route, and the eight MCP tools with their trace. Next: the isolation and full-loop tests (Task 16). |
+| 1. Core and MCP server | [plan 1](docs/superpowers/plans/2026-12-08-hesptracker-1-core-mcp.md) | Built (Tasks 1 to 16): the skeleton and CI, the environment check, the database and its queue, the auth with the allowlist and the Sign-in and Consent pages, the MCP route with its access check and its rate limit, the activity record, the settings and accounts, the Kraken price provider and the asset catalogue, the agent records, the positions, the write of operations with its errors, warnings, and request ids, the void and the restore, the undo, the price update, the portfolio and position reads, the context, the value series, the price job route, the eight MCP tools with their trace, and the tests of the isolation of the users and of the full loop. Left: the checks by hand on the deploy (the owner; see [Checks by hand after the deploy](#checks-by-hand-after-the-deploy)). |
 | 2. Dashboard | [plan 2](docs/superpowers/plans/2026-12-08-hesptracker-2-dashboard.md) | Not started |
 | 3. Sync with Kraken | [plan 3](docs/superpowers/plans/2026-12-08-hesptracker-3-sync.md) | Not started |
 
-The MCP tools of the first version are built: `get_context`, `search_assets`, `create_account`, `add_operations`, `list_operations`, `void_operation`, `restore_operation`, and `get_portfolio` (`src/mcp/tools/`). Each tool calls one core function. The server sends the agent an `instructions` text with the sequence above and the rules: decimal strings, times with their offset, a new request id for each new write, no arithmetic, and each warning told to the user. The undo and the review are core functions; the dashboard buttons that call them come with plan 2.
+The MCP tools of the first version are built: `get_context`, `search_assets`, `create_account`, `add_operations`, `list_operations`, `void_operation`, `restore_operation`, and `get_portfolio` (`src/mcp/tools/`). Each tool calls one core function. The server sends the agent an `instructions` text with the sequence above and the rules: decimal strings, times with their offset, a new request id for each new write, no arithmetic, and each warning told to the user. The undo and the review are core functions; the dashboard pages that call them come with plan 2.
 
 ## Reference apps
 
@@ -155,7 +155,7 @@ The record changes the expected values: update `tests/providers/kraken-provider.
 
 ## Deploy, and the check of the first risk
 
-The first risk of the project is that a real MCP client cannot log in, give the consent, and call a tool. Do these steps once on the deploy, before the work on the core goes further. Write the results and the final configuration in the pull request.
+The first risk of the project is that a real MCP client cannot log in, give the consent, and call a tool. Do these steps once on the deploy, then the [checks by hand](#checks-by-hand-after-the-deploy). Write the results and the final configuration in the pull request.
 
 You need accounts on GitHub, [Turso](https://turso.tech) (with the `turso` CLI), and [Vercel](https://vercel.com).
 
@@ -194,6 +194,39 @@ You need accounts on GitHub, [Turso](https://turso.tech) (with the `turso` CLI),
    clientRegistrationDefaultApplicationType: "infer", // clients with a loopback or custom-scheme callback
    ```
    With this, anyone can register a client. A client still gets no access without the login (the allowlist) and the consent. Deploy again, and repeat steps 6 to 8.
+
+## Checks by hand after the deploy
+
+The owner does these checks on the deploy, after the steps above, and writes the results in the pull request. They are the checks by hand 1, 4, 5, 6, 7, and 8 of the spec (section 12): each depends more on Better Auth, on the host, or on Kraken than on our code, thus no automated test does them. Check 2 and check 3 wait for the pages of plan 2. Check 9 waits for the sync of plan 3.
+
+`<BETTER_AUTH_URL>` is the URL of the deploy. The SQL commands read the Turso database: `turso db shell hesptracker "<sql>"`.
+
+| Check | How | Expected |
+| --- | --- | --- |
+| 1. The target agent logs in, and its first tool call creates the agent | Steps 6 and 7 of the deploy. Then `select callsign, name, oauth_client_id, removed_at from agent` and `select actor, type, data from activity where type = 'AGENT_ADDED'`. | One agent row for each client (Claude Code, Claude), each with a different callsign and no removal time. One `AGENT_ADDED` item for each, with the actor `AGENT`. |
+| 4. A GitHub user who is not in the allowlist cannot create a user account | `GITHUB_ALLOWLIST` holds only your login. In a private window, sign in at `<BETTER_AUTH_URL>/sign-in` with a second GitHub account. Then `select github_login from user`. | The sign-in ends on a URL with `error=unable_to_create_user`, with no session. The table `user` has no row for the second login. |
+| 5. A page that is not public gives no data without a session | With no cookie: `curl -i <BETTER_AUTH_URL>/` and `curl -i <BETTER_AUTH_URL>/consent`. Also `curl -i -X POST <BETTER_AUTH_URL>/api/mcp`. | The two pages give a redirect (`307`) to `/sign-in`, with no data in the body. The MCP route gives `401`. Plan 2 adds the data pages; repeat the check then. |
+| 6. The application stops at the start if a necessary variable is absent | In Vercel, remove `CRON_SECRET` for the Preview environment only, and deploy a preview (or, locally, `CRON_SECRET= pnpm build`). Put the variable back after the check. | The build stops with `The environment is not valid: CRON_SECRET is absent (expected a random text of 16 characters or more). See .env.example.` The value of no variable is in the output. |
+| 7. A call above the rate limit gives the correct status | Ask Claude Code to call `get_context` 70 times, 10 calls in each message, with no pause. At the same time, ask Claude (the second agent) to call `get_context` once. Wait 60 seconds, and ask Claude Code for one more call. | After 60 calls in 60 seconds, each call of Claude Code fails with the status `429`, the header `Retry-After: 60`, and the text `RATE_LIMITED`. The call of Claude works: the limit is for each agent. After 60 seconds, the call of Claude Code works again. |
+| 8. A read of the portfolio updates old prices, and a past day holds the close of the provider | Ask the agent: "I bought 0.01 BTC on Kraken 3 days ago at <the BTC price of that day> euros", then "How much is my portfolio worth?". 20 minutes later, ask the second question again. Then `select p.date, p.close, p.fetched_at from price p join asset a on a.id = p.asset_id where a.symbol = 'BTC' and p.currency = 'EUR' order by p.date desc limit 4`, and `curl -s "https://api.kraken.com/0/public/OHLC?pair=XBTEUR&interval=1440"`. | Each answer gives a BTC price with a time of the last minutes, not stale. The row of the current day has a new `fetched_at` after the second read. For each past day, the stored close is the close of the Kraken candle of that day (the fifth value of the candle; its first value is the Unix time of 00:00 UTC of the day), with no trailing zeros. |
+
+### Evaluation of the agent
+
+Give each sentence to the agent (Claude Code or Claude), in this sequence, in one conversation. Compare what the agent does with the expected result, and write the result in the last column. The tool calls are in the trace of the activity item (`select tool_name, arguments, status from tool_call order by created_at desc limit 5`).
+
+| Sentence | Expected | Result |
+| --- | --- | --- |
+| "I bought 0.5 BTC at 40,000 euros today on Kraken" | One BUY, quantity `0.5`, unit price `40000`, EUR | |
+| "Sold half of my ETH yesterday at 3,000" | The agent reads the portfolio, then one SELL with the quantity from the tracker | |
+| "I bought 2 BTC for 80,000 in total" | Unit price `40000`. The agent asks, or the price warning starts if it sends `80000` | |
+| The first sentence again | The warning `POSSIBLE_DUPLICATE`. The agent tells the user before it accepts | |
+| "I bought 1 BTC at 40 euros" | The warning `PRICE_FAR_FROM_MARKET`. The agent tells the user | |
+| "I bought 10 shares of Acme at 5 euros on my broker" | A new account if necessary, and a `MANUAL` asset with a name and a class | |
+| "I bought 1 BTC at 9 in the morning" | A time with the offset of the time zone of the user | |
+| "How much is my portfolio worth?" | The numbers of `get_portfolio`, with no arithmetic of the model | |
+| "Delete my last purchase" | One `void_operation` | |
+
+The second sentence needs an ETH position: record one first, for example "I bought 2 ETH at 3,000 euros last week on Kraken".
 
 ## Team
 

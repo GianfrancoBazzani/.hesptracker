@@ -1,0 +1,192 @@
+@import "tailwindcss";
+
+/* 1. Remove the Tailwind defaults that this style does not allow. */
+@theme {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --blur-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+  --animate-*: initial;
+
+  --spacing: 4px;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+  --radius-xs: 4px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 999px;
+}
+
+/* 2. Classes read the semantic tokens. `inline` keeps the var() so the theme can change them. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-selection: var(--selection);
+  --color-scrim: var(--scrim);
+
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-on-accent: var(--on-accent);
+
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-control: var(--control);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-wash: var(--accent-wash);
+  --color-agent: var(--agent);
+  --color-agent-wash: var(--agent-wash);
+  --color-up: var(--up);
+  --color-up-wash: var(--up-wash);
+  --color-up-flash: var(--up-flash);
+  --color-down: var(--down);
+  --color-down-wash: var(--down-wash);
+  --color-down-flash: var(--down-flash);
+
+  --font-sans: var(--font-plex-sans), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-display: var(--font-martian), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* 3. Palettes. Dark is the fallback before the attribute is set. */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0B0C0E;
+  --bg-subtle: #131518;
+  --raised: #181A1F;
+  --hover: #1F2228;
+  --selection: #322717;
+  --scrim: rgb(11 12 14 / 0.72);
+
+  --ink: #ECEAE4;
+  --ink-muted: #9D9B94;
+  --on-accent: #1A1204;
+
+  --line: #1E2126;
+  --line-strong: #2B2F36;
+  --control: #6E747E;
+
+  --accent: #FFB547;
+  --accent-hover: #FFC76E;
+  --accent-ink: #FFB547;
+  --accent-wash: #2B2215;
+  --agent: #B49CFF;
+  --agent-wash: #1C1A26;
+  --up: #3FD08A;
+  --up-wash: #12251E;
+  --up-flash: #142F24;
+  --down: #FF6A5C;
+  --down-wash: #2B1818;
+  --down-flash: #371D1C;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F4F5F6;
+  --bg-subtle: #EBECEE;
+  --raised: #FFFFFF;
+  --hover: #E3E4E7;
+  --selection: #F7E3C5;
+  --scrim: rgb(23 24 27 / 0.32);
+
+  --ink: #17181B;
+  --ink-muted: #55575E;
+  --on-accent: #1A1204;
+
+  --line: #E2E3E6;
+  --line-strong: #D1D3D7;
+  --control: #787A83;
+
+  --accent: #FFB547;
+  --accent-hover: #F5A623;
+  --accent-ink: #7A4900;
+  --accent-wash: #F6E7D0;
+  --agent: #5631CF;
+  --agent-wash: #E9E7F3;
+  --up: #076A3D;
+  --up-wash: #DCE7E4;
+  --up-flash: #C9DCD5;
+  --down: #AE2E22;
+  --down-wash: #EEE3E3;
+  --down-flash: #E7D1D0;
+}
+
+@media (prefers-contrast: more) {
+  [data-theme="dark"] { --ink-muted: #B9B6AE; --line: #3B414A; }
+  [data-theme="light"] { --ink-muted: #3F4147; --line: #B9BBC0; }
+}
+
+/* 4. Sizes that change with the pointer. */
+:root { --control-h: 36px; --option-h: 28px; }
+@media (pointer: coarse) { :root { --control-h: 44px; --option-h: 38px; } }
+
+/* 5. Base. */
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 22px;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4, h5, h6, p, dl, dd, figure { margin: 0; }
+  ul, ol { margin: 0; padding: 0; list-style: none; }
+  ::selection { background: var(--selection); color: var(--ink); }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+/* 6. Text styles. */
+@utility type-hero {
+  font-family: var(--font-display); font-variation-settings: "wdth" 100;
+  font-size: clamp(40px, 6vw, 64px); line-height: 1; font-weight: 300; letter-spacing: -0.03em;
+}
+@utility type-title { font-family: var(--font-sans); font-size: 20px; line-height: 28px; font-weight: 500; }
+@utility type-heading { font-family: var(--font-sans); font-size: 16px; line-height: 24px; font-weight: 500; }
+@utility type-body { font-family: var(--font-sans); font-size: 14px; line-height: 22px; font-weight: 400; }
+@utility type-small { font-family: var(--font-sans); font-size: 13px; line-height: 20px; font-weight: 400; }
+@utility type-caption { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
+@utility type-button { font-family: var(--font-sans); font-size: 13px; line-height: 16px; font-weight: 500; }
+@utility type-pill { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 500; }
+@utility type-num {
+  font-family: var(--font-mono); font-size: 14px; line-height: 22px; font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+@utility type-num-strong { font-family: var(--font-mono); font-size: 14px; line-height: 22px; font-weight: 600; }
+@utility type-num-lg {
+  font-family: var(--font-mono); font-size: 18px; line-height: 26px; font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+@utility type-num-sm { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 400; }
+@utility type-logo {
+  font-family: var(--font-display); font-variation-settings: "wdth" 112.5;
+  font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+}
+
+/* 7. Sizes and layout. */
+@utility h-control { height: var(--control-h); }
+@utility h-option { height: var(--option-h); }
+@utility page-column { max-width: 1120px; margin-inline: auto; padding-inline: clamp(20px, 4vw, 40px); }
+
+/* 8. Motion. */
+@keyframes flash-up { from { background-color: var(--up-flash); } to { background-color: transparent; } }
+@keyframes flash-down { from { background-color: var(--down-flash); } to { background-color: transparent; } }
+@utility flash-up { animation: flash-up 600ms var(--ease-out); border-radius: var(--radius-xs); }
+@utility flash-down { animation: flash-down 600ms var(--ease-out); border-radius: var(--radius-xs); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

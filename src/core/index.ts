@@ -84,7 +84,6 @@ const notBuilt = (): never => {
   throw new CoreError("INTERNAL", "Plan 1 is not merged.");
 };
 
-/* eslint-disable @typescript-eslint/no-unused-vars */
 export async function getSettings(deps: Deps, actor: Actor): Promise<Settings> { return notBuilt(); }
 export async function updateSettings(deps: Deps, actor: Actor, patch: Partial<{ baseCurrency: string; timeZone: string; locale: string }>): Promise<Settings> { return notBuilt(); }
 export async function initTimeZone(deps: Deps, actor: Actor, timeZone: string): Promise<void> { return notBuilt(); }

@@ -1236,15 +1236,17 @@ export function Pill({ tone, small, children }: { tone: Tone; small?: boolean; c
 
 | Check | How |
 | --- | --- |
-| No raw colors in components | Search `src` (except `globals.css`) for `#[0-9a-fA-F]{3,8}\b`, `rgb(`, `hsl(` |
+| No raw colors in components | Search `src/app` and `src/components` (except `globals.css`) for `#[0-9a-fA-F]{3,8}\b`, `rgb(`, `hsl(`. The `themeColor` lines of `layout.tsx` are an exception, because the recipe of section 16.2 holds them |
 | No `dark:` variant | Search for `dark:` |
-| No default Tailwind scales | Search for `shadow-`, `text-(xs|sm|base|lg|xl)`, `bg-(gray|zinc|slate|neutral|red|green|blue)-`, and `rounded-` with a suffix other than `xs`, `sm`, `md`, `lg`, `xl`, `full` |
+| No default Tailwind scales | Search for `shadow-`, `text-(xs|sm|base|lg|xl)`, `bg-(gray|zinc|slate|neutral|red|green|blue)-`, and `rounded-` with a suffix other than `xs`, `sm`, `md`, `lg`, `xl`, `full`. A side form such as `rounded-l-md` is permitted, for the hovered row of a table (section 11.7) |
 | Both themes have every token | A test parses `globals.css` and checks that the `dark` and `light` blocks define the same custom properties |
 | Contrast | A test computes the ratios of section 3.6 from `globals.css` and fails under 4.5 (text) or 3 (`control`) |
 | No uppercase utility outside the logotype | Search for `uppercase` outside `type-logo` |
 | No emoji | Search for characters in the Unicode emoji ranges |
 | One primary button per page | A test renders each page in both themes and counts `[data-variant="primary"]`. Max 1 |
 | Four blocks per page | A test counts top-level `<section>` elements in `<main>`. Max 4 |
+
+The search checks run with `pnpm check:style` (`scripts/check-style.mjs`). They read `src/app` and `src/components`. For the two page checks, a test renders each view once: a component does not know the theme, thus one render is applicable to the two themes.
 
 ---
 

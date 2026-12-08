@@ -86,7 +86,11 @@ src/
 
 ## Commands
 
-There are no commands at this time. Part 1 of the build adds the commands to install, run, test, and lint. When you add a command, write it in this section in the same pull request.
+Part 1 of the build adds the commands to install, run, test, and lint. When you add a command, write it in this section in the same pull request.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm check:style` | The search checks of `STYLE.md` section 16.7 on `src/app` and `src/components` |
 
 ## Stack
 

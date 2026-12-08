@@ -3,7 +3,8 @@
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createAccount, type AccountView, type Actor, type AgentActor, type Amount, type Deps } from "@/core";
+import { createAccount } from "@/core";
+import type { AccountView, Actor, AgentActor, Amount, Deps, OperationInput } from "@/core";
 import { createDb } from "@/db/client";
 import { migrate } from "@/db/migrate";
 import { findProviderAsset, insertAssetIfAbsent } from "@/db/queries/asset";
@@ -13,19 +14,6 @@ import { createLogger } from "@/lib/log";
 import type { PriceProvider } from "@/providers/price-provider";
 
 const START = "2026-12-08T10:00:00.000Z";
-
-// The operation input of the contract. Task 10 replaces this type with the one of the core.
-type OperationInput = {
-  accountId: string;
-  asset: { source: "KRAKEN" | "MANUAL"; symbol: string; name?: string; assetClass?: string };
-  type: "BUY" | "SELL";
-  quantity: Amount;
-  unitPrice: Amount;
-  fee?: Amount;
-  currency: string;
-  executedAt: string;
-  note?: string;
-};
 
 // The names of the pairs that the fake knows at the start.
 const KNOWN_NAMES: Record<string, string> = { BTC: "Bitcoin", ETH: "Ethereum" };

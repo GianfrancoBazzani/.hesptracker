@@ -32,3 +32,11 @@ export {
   updateAgent,
   type AgentView,
 } from "./agents";
+export {
+  addOperations,
+  type AddOperationsResult,
+  type Issue,
+  type OperationInput,
+} from "./operations/write";
+export { listOperations, type OperationFilter } from "./operations/read";
+export { restoreOperation, voidOperation } from "./operations/void";

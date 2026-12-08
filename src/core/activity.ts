@@ -6,16 +6,16 @@ import {
   listActivityRows,
   setActivityReviewedAt,
   type ActivityActorColumn,
-  type ActivityPosition,
   type ActivityRow,
 } from "@/db/queries/activity";
+import { listOperationRowsOfItem } from "@/db/queries/operation";
 import { listToolCallsOfActivity } from "@/db/queries/tool-call";
 import { requireHuman, type Actor } from "./actor";
 import type { Amount } from "./decimal";
 import type { Deps } from "./deps";
 import { CoreError } from "./errors";
-import { PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX } from "./limits";
-import type { OperationView } from "./operations/read";
+import { toOperationView, type OperationView } from "./operations/read";
+import { decodeCursor, encodeCursor, pageLimit } from "./page";
 
 // The record of each change (spec 7.5). An item is not deleted and not changed, but for its review
 // time: this module exports no function that deletes an item or changes a different field.
@@ -117,10 +117,9 @@ export async function listActivity(
   actor: Actor,
   opts: { filter?: ActivityFilter; limit?: number; cursor?: string },
 ): Promise<{ items: ActivityView[]; nextCursor: string | null }> {
-  const limit = opts.limit ?? PAGE_SIZE_DEFAULT;
-  if (!Number.isInteger(limit) || limit < 1 || limit > PAGE_SIZE_MAX)
-    throw new CoreError("INVALID_FIELD", `The limit must be a whole number from 1 to ${PAGE_SIZE_MAX}.`);
-  const after = opts.cursor === undefined ? null : decodeCursor(opts.cursor);
+  const limit = pageLimit(opts.limit);
+  const position = opts.cursor === undefined ? null : decodeCursor(opts.cursor);
+  const after = position === null ? null : { createdAt: position.time, rowid: position.rowid };
   // One row more than the page tells whether a next page exists.
   const rows = await listActivityRows(deps.db, actor.userId, {
     actors: FILTER_ACTORS[opts.filter ?? "ALL"],
@@ -131,19 +130,27 @@ export async function listActivity(
   const last = page[page.length - 1];
   return {
     items: page.map(toView),
-    nextCursor: rows.length > limit ? encodeCursor({ createdAt: last.createdAt, rowid: last.rowid }) : null,
+    nextCursor: rows.length > limit ? encodeCursor({ time: last.createdAt, rowid: last.rowid }) : null,
   };
 }
 
-// One item of the user, with its trace. An item of a different user gives NOT_FOUND.
+// One item of the user, with its operations in their current state and its trace. An item of a
+// different user gives NOT_FOUND. The operations are those that the data of the item names
+// (activated, voided, adoptedIds) and those whose activity id is the item, as a SYNC_RUN item has
+// no list of its written operations.
 export async function getActivityItem(deps: Deps, actor: Actor, activityId: string): Promise<ActivityDetail> {
   const row = await findItem(deps, actor, activityId);
+  const view = toView(row);
+  const operations = await listOperationRowsOfItem(deps.db, actor.userId, {
+    activityId,
+    operationIds: namedOperationIds(view.data),
+  });
   const calls = await listToolCallsOfActivity(deps.db, actor.userId, activityId);
   return {
-    ...toView(row),
-    // Placeholders: Task 10 fills `operations` and Task 11 computes `canUndo` (ruling R7).
+    ...view,
+    // Placeholder: Task 11 computes `canUndo` (ruling R7).
     canUndo: false,
-    operations: [],
+    operations: operations.map(toOperationView),
     toolCalls: calls.map((call) => ({
       toolName: call.toolName,
       args: JSON.parse(call.arguments) as unknown,
@@ -180,19 +187,11 @@ function toView(row: ActivityRow): ActivityView {
   };
 }
 
-// The cursor is opaque to the caller: the time and the rowid of the last item of the page.
-function encodeCursor(position: ActivityPosition): string {
-  return Buffer.from(JSON.stringify([position.createdAt, position.rowid])).toString("base64url");
-}
-
-function decodeCursor(cursor: string): ActivityPosition {
-  let value: unknown;
-  try {
-    value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
-  } catch {
-    value = null;
-  }
-  if (Array.isArray(value) && value.length === 2 && typeof value[0] === "string" && Number.isSafeInteger(value[1]))
-    return { createdAt: value[0], rowid: value[1] };
-  throw new CoreError("INVALID_FIELD", "The cursor is not valid. Give the nextCursor of the previous page, or no cursor.");
+// The ids of the operations that the data of an item names.
+function namedOperationIds(data: ActivityPayload["data"]): string[] {
+  const fields = data as Record<string, unknown>;
+  return ["activated", "voided", "adoptedIds"].flatMap((key) => {
+    const value = fields[key];
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
+  });
 }

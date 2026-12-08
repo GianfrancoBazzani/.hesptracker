@@ -1,7 +1,7 @@
-// The queries of the table user_settings, and the check for an operation of the user. Each takes the user id.
+// The queries of the table user_settings. Each takes the user id.
 import { eq, isNull } from "drizzle-orm";
 import type { Db } from "../client";
-import { operation, userSettings } from "../schema";
+import { userSettings } from "../schema";
 
 // The stored preferences of a user. A user has no row until the first write (R12).
 export type SettingsRow = { baseCurrency: string | null; timeZone: string | null; locale: string };
@@ -16,12 +16,6 @@ export async function getSettingsRow(db: Db, userId: string): Promise<SettingsRo
     .where(eq(userSettings.userId, userId))
     .limit(1);
   return rows[0] ?? null;
-}
-
-// True if the user has an operation, void or not. Such a user cannot change the base currency.
-export async function hasOperation(db: Db, userId: string): Promise<boolean> {
-  const rows = await db.select({ id: operation.id }).from(operation).where(eq(operation.userId, userId)).limit(1);
-  return rows.length > 0;
 }
 
 // Writes the given fields. It creates the row if it is absent; a field that is absent keeps its value.

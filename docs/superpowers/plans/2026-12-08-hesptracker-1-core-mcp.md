@@ -618,7 +618,8 @@ expect(computePositions(shuffle(B))).toEqual(computePositions(B));              
 ### Task 10: The write path of the operations
 
 **Files:**
-- Create: `src/core/operations/validate.ts`, `src/core/operations/write.ts`, `src/core/operations/read.ts`, `src/core/operations/void.ts`, `src/db/queries/operation.ts`
+- Create: `src/core/operations/validate.ts`, `src/core/operations/write.ts`, `src/core/operations/void.ts`, `src/db/queries/operation.ts`
+- Modify: `src/core/operations/read.ts`: keep the type `OperationView` (Task 5 made it; activity.ts and index.ts import it) and add `listOperations`.
 - Modify: `src/core/index.ts`: export the type `OperationInput` of the contract (defined in `src/core/operations/write.ts`).
 - Modify: `tests/helpers.ts`: delete the local `OperationInput` type (Task 4 put a copy there) and use `import type { Actor, AgentActor, Amount, Deps, OperationInput } from "@/core"`.
 - Test: `tests/core/writes.test.ts`, `tests/core/operations-read.test.ts`

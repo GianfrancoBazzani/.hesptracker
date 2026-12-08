@@ -34,14 +34,14 @@ describe("POST /api/mcp", () => {
   const deps = getDeps() as TestDeps;
 
   // A tools/call request of the MCP client, with the token of the agent's client.
-  async function callTool(claims: { sub: string; azp: string }, name: string) {
+  async function callTool(claims: { sub: string; azp: string }, name: string, args: unknown = {}) {
     verified.claims = claims;
     try {
       return await POST(
         new Request("http://localhost/api/mcp", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
-          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: {} } }),
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
         }),
       );
     } finally {
@@ -75,6 +75,23 @@ describe("POST /api/mcp", () => {
     expect(await rpcBody(res)).toMatchObject({ result: { structuredContent: { baseCurrency: "EUR", callsign: "CLA" } } });
     const calls = await rawQuery(deps.db, "SELECT tool_name, status FROM tool_call WHERE user_id = ?", [userId]);
     expect(calls).toEqual([{ tool_name: "get_context", status: "OK" }]);
+  });
+
+  // R29 turns off the input validation of the SDK, so that runTool parses and records each call.
+  // A call with arguments of a wrong type must pass the real SDK, reach runTool, give INVALID_FIELD,
+  // and be in the trace (spec 7.5). An SDK that validated the input itself would refuse it first.
+  it("gives INVALID_FIELD for arguments of a wrong type through the real SDK, and records the call (F17)", async () => {
+    const { userId } = await makeUser(deps, { baseCurrency: "EUR" });
+    await seedOAuthClient(deps, "client-bad-args", "Claude Code");
+    const res = await callTool({ sub: userId, azp: "client-bad-args" }, "add_operations", { requestId: 5 });
+    expect(res.status).toBe(200);
+    expect(await rpcBody(res)).toMatchObject({
+      result: { isError: true, content: [{ type: "text", text: expect.stringMatching(/^INVALID_FIELD: /) }] },
+    });
+    const calls = await rawQuery(deps.db, "SELECT tool_name, arguments, status FROM tool_call WHERE user_id = ?", [userId]);
+    expect(calls).toEqual([
+      { tool_name: "add_operations", arguments: JSON.stringify({ invalidFields: ["requestId", "operations"] }), status: "ERROR" },
+    ]);
   });
 
   it("refuses the token of a removed agent, which stays valid until it expires", async () => {

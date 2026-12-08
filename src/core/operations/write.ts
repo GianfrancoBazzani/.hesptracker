@@ -9,6 +9,7 @@ import { getAssetById, insertAssetIfAbsent } from "@/db/queries/asset";
 import {
   insertOperations,
   listActiveOperationsOfAssets,
+  listOperationRowsByIds,
   listOperationRowsOfItem,
   type NewOperationRow,
 } from "@/db/queries/operation";
@@ -32,6 +33,7 @@ import {
   heldBeforeSale,
   isFarFromMarket,
   isPossibleDuplicate,
+  parseExternalId,
   parseOperation,
   sellExceedsHolding,
   type Issue,
@@ -51,12 +53,21 @@ export type OperationInput = {
   currency: string;
   executedAt: string; // ISO with offset
   note?: string;
+  externalId?: string; // the order id of the exchange: only the sync sets it (spec 8.2)
 };
 
 export type AddOperationsResult =
   | { status: "written"; activityId: string; operations: OperationView[] }
   | { status: "rejected"; errors: Issue[] }
   | { status: "warnings"; warnings: Issue[] };
+
+// The result of a write of the sync (plan 3): the written operations, and the issues of the
+// operations that it skipped.
+export type SyncWriteResult = { status: "synced"; operations: OperationView[]; skipped: Issue[] };
+
+export type WriteResult = AddOperationsResult | SyncWriteResult;
+
+type SyncActor = Extract<Actor, { kind: "sync" }>;
 
 // An operation of the call with a correct format, and the asset id once the checks know it.
 type Candidate = { index: number; op: ParsedOperation; assetId: string | null; failed: boolean };
@@ -87,12 +98,27 @@ export async function addOperations(
 }
 
 // Validates the operations and writes them with one OPERATIONS_ADDED item (spec 7.3). Plan 3
-// adds the branches of the sync actor.
+// adds the branches of the sync actor: the sync gets a SyncWriteResult (writeSyncOperations).
+export function writeOperations(
+  deps: Deps,
+  actor: SyncActor,
+  input: { operations: OperationInput[]; requestId?: string; acceptWarnings?: boolean },
+): Promise<SyncWriteResult>;
+export function writeOperations(
+  deps: Deps,
+  actor: Exclude<Actor, SyncActor>,
+  input: { operations: OperationInput[]; requestId?: string; acceptWarnings?: boolean },
+): Promise<AddOperationsResult>;
+export function writeOperations(
+  deps: Deps,
+  actor: Actor,
+  input: { operations: OperationInput[]; requestId?: string; acceptWarnings?: boolean },
+): Promise<WriteResult>;
 export async function writeOperations(
   deps: Deps,
   actor: Actor,
   input: { operations: OperationInput[]; requestId?: string; acceptWarnings?: boolean },
-): Promise<AddOperationsResult> {
+): Promise<WriteResult> {
   const userId = actor.userId;
   const requestId = input.requestId ?? null;
 
@@ -103,6 +129,13 @@ export async function writeOperations(
   }
 
   // 2. The count, the format of each field, and the currency.
+  // The sync (spec 8.2, writeSyncOperations): a page with no order to write writes nothing. The sync
+  // gives at most one page, thus a list that is not correct is an error of the code.
+  if (actor.kind === "sync") {
+    if (!Array.isArray(input.operations) || input.operations.length > MAX_OPERATIONS_PER_WRITE)
+      throw new CoreError("INTERNAL", `The sync gives a list of at most ${MAX_OPERATIONS_PER_WRITE} operations.`);
+    if (input.operations.length === 0) return { status: "synced", operations: [], skipped: [] };
+  }
   const inputs: unknown = input.operations;
   if (!Array.isArray(inputs) || inputs.length === 0)
     return rejected([{ index: -1, code: "INVALID_FIELD", message: "Give one or more operations in the list operations." }]);
@@ -170,7 +203,7 @@ export async function writeOperations(
   // serializes its write transactions, thus two calls at the same time cannot mix the currencies,
   // sell more than the held quantity, or miss a duplicate. No provider call runs in it.
   try {
-    const outcome = await inTransaction(deps.db, async (tx): Promise<{ result: AddOperationsResult } | { activityId: string }> => {
+    const outcome = await inTransaction(deps.db, async (tx): Promise<{ result: AddOperationsResult } | { activityId: string } | { synced: SyncWritten }> => {
       // A call of the agent with the same request id can have written after step 1: its result.
       if (actor.kind === "agent" && requestId !== null) {
         const first = await storedResult(tx, actor, requestId);
@@ -226,7 +259,8 @@ export async function writeOperations(
       const all = [...stored, ...callInputs.values()];
       const timeZone = settings?.timeZone ?? null;
       for (const [candidate, operation] of callInputs) {
-        if (operation.type === "SELL") {
+        // The sync can write a sale of more than the held quantity (spec 8.2, writeSyncOperations).
+        if (operation.type === "SELL" && actor.kind !== "sync") {
           const message = sellExceedsHolding(operation, heldBeforeSale(operation, all));
           if (message !== null) fail(candidate, "SELL_EXCEEDS_HOLDING", message);
         }
@@ -248,6 +282,10 @@ export async function writeOperations(
             });
         }
       }
+
+      // The sync writes the operations with no error, and adds no item (spec 8.2, writeSyncOperations).
+      if (actor.kind === "sync")
+        return { synced: await writeSyncOperations(tx, deps, actor, input.operations, candidates, fail, errors, current.currency) };
 
       // 5. An error stops the call; a warning stops it unless the caller accepts the warnings. The
       // transaction then ends with no write.
@@ -312,6 +350,10 @@ export async function writeOperations(
       await setBaseCurrencyIfNull(tx, userId, current.currency!);
       return { activityId: itemId };
     });
+    if ("synced" in outcome) {
+      const rows = await listOperationRowsByIds(deps.db, userId, outcome.synced.ids);
+      return { status: "synced", operations: rows.map(toOperationView), skipped: outcome.synced.skipped };
+    }
     if ("result" in outcome) return outcome.result;
     return writtenResult(deps.db, userId, outcome.activityId);
   } catch (error) {
@@ -323,6 +365,64 @@ export async function writeOperations(
     }
     throw error;
   }
+}
+
+// The ids of the operations that a write of the sync wrote, and the issues of the skipped ones.
+type SyncWritten = { ids: string[]; skipped: Issue[] };
+
+// THE EXCEPTIONS OF THE SYNC IN THE WRITE PATH (spec 8.2). All the other checks of writeOperations
+// are the same for the sync. writeOperations calls this function in its transaction, after the checks.
+// 1. A sale of more than the held quantity is not an error: writeOperations does not check it.
+// 2. A warning does not stop the write: this function does not read the warnings.
+// 3. An operation in a different currency (CURRENCY_MISMATCH) is skipped, and
+// 4. an operation that fails a different check is skipped. The call is not all or nothing: the
+//    issues of the skipped operations are in `skipped`, and the others are written together.
+// 5. The write adds no activity item: activity_id stays null. The run of the sync adds one item at
+//    its end, and gives it to its operations (setActivityOfSyncOperations).
+// The origin is SYNC, the agent id is null, the external id is the order id of the exchange, and
+// there is no request id. An error that is not an issue, for example PROVIDER_UNAVAILABLE, is
+// thrown, as for an agent.
+async function writeSyncOperations(
+  tx: Db,
+  deps: Deps,
+  actor: SyncActor,
+  inputs: OperationInput[],
+  candidates: Candidate[],
+  fail: (candidate: Candidate, code: Issue["code"], message: string) => void,
+  errors: Issue[],
+  currency: string | null,
+): Promise<SyncWritten> {
+  for (const candidate of candidates) {
+    if (candidate.failed) continue;
+    if (parseExternalId(inputs[candidate.index].externalId) === null)
+      fail(candidate, "INVALID_FIELD", "The operation of the sync has no external id: the order id of the exchange.");
+    else if (candidate.op.asset.source !== "KRAKEN")
+      fail(candidate, "INVALID_FIELD", "The sync writes only the assets of the source KRAKEN.");
+  }
+  const createdAt = deps.now().toISOString();
+  const rows: NewOperationRow[] = candidates
+    .filter((c) => !c.failed)
+    .map((c) => ({
+      id: randomUUID(),
+      accountId: c.op.accountId,
+      assetId: c.assetId!,
+      type: c.op.type,
+      quantity: c.op.quantity,
+      unitPrice: c.op.unitPrice,
+      fee: c.op.fee,
+      currency: c.op.currency,
+      executedAt: c.op.executedAt,
+      origin: ORIGIN[actor.kind],
+      agentId: null,
+      activityId: null,
+      externalId: parseExternalId(inputs[c.index].externalId),
+      note: c.op.note,
+      voidedAt: null,
+      createdAt,
+    }));
+  await insertOperations(tx, actor.userId, rows);
+  if (rows.length > 0 && currency !== null) await setBaseCurrencyIfNull(tx, actor.userId, currency);
+  return { ids: rows.map((row) => row.id), skipped: byIndex(errors) };
 }
 
 // Sets the asset id of each MANUAL operation: the asset of the user with the symbol, or a new

@@ -62,6 +62,16 @@ The tables of Better Auth are in `src/db/auth-schema.ts`. The Better Auth CLI ma
 pnpm dlx auth@1.7.30 generate --config src/lib/auth.ts --output src/db/auth-schema.ts --yes
 ```
 
+### Fixtures of Kraken
+
+The tests of the price provider replay recorded public responses of Kraken (`tests/fixtures/kraken/`); no test calls Kraken. To record them again (public market data only, no key):
+
+```bash
+pnpm exec tsx scripts/record-kraken-public.ts
+```
+
+The record changes the expected values: update `tests/providers/kraken-provider.test.ts` from the new files.
+
 ## Deploy, and the check of the first risk
 
 The first risk of the project is that a real MCP client cannot log in, give the consent, and call a tool. Do these steps once on the deploy, before the work on the core goes further. Write the results and the final configuration in the pull request.

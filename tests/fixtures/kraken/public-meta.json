@@ -1,0 +1,9 @@
+{
+  "recordedAt": "2026-12-08T17:43:27.665Z",
+  "responses": {
+    "public-assets.json": "https://api.kraken.com/0/public/Assets",
+    "public-asset-pairs.json": "https://api.kraken.com/0/public/AssetPairs",
+    "public-ticker-btc-eur.json": "https://api.kraken.com/0/public/Ticker?pair=XXBTZEUR",
+    "public-ohlc-btc-eur-1440.json": "https://api.kraken.com/0/public/OHLC?pair=XXBTZEUR&interval=1440"
+  }
+}

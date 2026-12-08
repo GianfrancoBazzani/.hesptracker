@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { createAccount, type AccountView, type Actor, type AgentActor, type Amount, type Deps } from "@/core";
 import { createDb } from "@/db/client";
 import { migrate } from "@/db/migrate";
+import { findProviderAsset, insertAssetIfAbsent } from "@/db/queries/asset";
+import { upsertPrices } from "@/db/queries/price";
 import { rawQuery } from "@/db/raw";
 import { createLogger } from "@/lib/log";
 import type { PriceProvider } from "@/providers/price-provider";
@@ -170,6 +172,35 @@ export async function makeAgent(deps: Deps, userId: string, callsign = "TST"): P
 // An account "Main" of the actor's user on the platform, through the core: it adds its ACCOUNT_CREATED item.
 export function makeAccount(deps: Deps, actor: Actor, platformName = "Kraken"): Promise<AccountView> {
   return createAccount(deps, actor, { platformName, name: "Main" });
+}
+
+// A stored price of a provider asset. The asset (name = symbol, class CRYPTO) is created if it is
+// absent. fetchedAt default: one hour after the end of the day, thus a past day is complete.
+export async function seedPrice(
+  deps: Deps,
+  input: { source: "KRAKEN"; symbol: string; currency: string; date: string; close: Amount; fetchedAt?: string },
+): Promise<void> {
+  await insertAssetIfAbsent(deps.db, {
+    id: randomUUID(),
+    source: input.source,
+    symbol: input.symbol,
+    name: input.symbol,
+    assetClass: "CRYPTO",
+    ownerUserId: null,
+  });
+  const asset = await findProviderAsset(deps.db, input.source, input.symbol);
+  if (!asset) throw new Error(`seedPrice could not create the asset ${input.symbol}`);
+  const endOfDay = Date.parse(`${input.date}T00:00:00.000Z`) + 24 * 60 * 60 * 1000;
+  if (Number.isNaN(endOfDay)) throw new Error(`seedPrice needs a day (YYYY-MM-DD): ${input.date}`);
+  await upsertPrices(deps.db, [
+    {
+      assetId: asset.id,
+      currency: input.currency,
+      date: input.date,
+      close: input.close,
+      fetchedAt: input.fetchedAt ?? new Date(endOfDay + 60 * 60 * 1000).toISOString(),
+    },
+  ]);
 }
 
 // An operation input: BUY 1 BTC (KRAKEN) at 100 EUR, fee 0, on 2026-12-01T10:00:00Z, with the given changes.

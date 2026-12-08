@@ -226,7 +226,15 @@ export async function writeOperations(
     }
   }
 
-  // 5. An error stops the call; a warning stops it unless the caller accepts the warnings.
+  // 5. A call of the agent with the same request id can have written after step 1, and the checks
+  // above then saw its operations (a false duplicate or sale error). All the queries of one Db run
+  // one at a time, so a write that the checks saw is found here; a later one makes the transaction
+  // below fail on the request id, and the catch gives its result.
+  if (actor.kind === "agent" && requestId !== null) {
+    const first = await storedResult(deps.db, actor, requestId);
+    if (first) return first;
+  }
+  // An error stops the call; a warning stops it unless the caller accepts the warnings.
   if (errors.length > 0) return rejected(errors);
   if (warnings.length > 0 && input.acceptWarnings !== true) return { status: "warnings", warnings: byIndex(warnings) };
 

@@ -167,6 +167,50 @@ describe("the write path of the operations", () => {
     expect(await countOperationsOfRequest("r9")).toBe(1);
   });
 
+  // The next call of getDailyPrices waits until release(); `reached` resolves when it starts.
+  function holdNextDailyPrices() {
+    const original = deps.prices.getDailyPrices.bind(deps.prices);
+    let held = false;
+    let reached!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>((resolve) => (reached = resolve));
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    deps.prices.getDailyPrices = async (symbol, currency, fromDay) => {
+      if (!held) {
+        held = true;
+        reached();
+        await gate;
+      }
+      return original(symbol, currency, fromDay);
+    };
+    return { started, release };
+  }
+
+  it("gives the first result to a call that started before the first call wrote (Review Focus 3)", async () => {
+    // A waits on the provider after its request id check; B, with the same request id, writes in that time.
+    const buy = { requestId: "r10", operations: [op({ accountId, quantity: "13" })] };
+    const holdBuy = holdNextDailyPrices();
+    const a = addOperations(deps, agent, buy);
+    await holdBuy.started;
+    const b = await addOperations(deps, agent, buy);
+    holdBuy.release();
+    expect(b.status).toBe("written");
+    expect(await a).toEqual(b); // not POSSIBLE_DUPLICATE
+    expect(await countOperationsOfRequest("r10")).toBe(1);
+
+    // a sale: A must not count the sale of B against the held quantity
+    await write(op({ accountId, quantity: "2", executedAt: "2026-11-20T10:00:00Z" }));
+    const sell = { requestId: "r11", operations: [op({ accountId, type: "SELL", quantity: "2", executedAt: "2026-11-21T10:00:00Z" })] };
+    const holdSell = holdNextDailyPrices();
+    const c = addOperations(deps, agent, sell);
+    await holdSell.started;
+    const d = await addOperations(deps, agent, sell);
+    holdSell.release();
+    expect(d.status).toBe("written");
+    expect(await c).toEqual(d); // not SELL_EXCEEDS_HOLDING
+    expect(await countOperationsOfRequest("r11")).toBe(1);
+  });
+
   it("finds a duplicate on the same day of the time zone of the user", async () => {
     // Europe/Madrid is UTC+1 in December
     await write(op({ accountId, quantity: "9", executedAt: "2026-12-07T23:30:00+01:00" }));

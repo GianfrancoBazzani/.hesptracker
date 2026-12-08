@@ -1,7 +1,8 @@
-// The queries of the table operation. Each takes the user id.
+// The queries of the table operation. Each takes the user id, but for one query of the price job:
+// listKrakenOperationsOfAllUsers.
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { account, agent, asset, operation } from "../schema";
+import { account, activity, agent, asset, operation, userSettings } from "../schema";
 
 type OperationRecord = typeof operation.$inferSelect;
 
@@ -34,6 +35,15 @@ export type ActiveOperationRow = Pick<
   OperationRecord,
   "id" | "accountId" | "assetId" | "type" | "quantity" | "unitPrice" | "fee" | "executedAt"
 >;
+
+// An operation that is not void, with its asset, for the positions of a read.
+export type ActiveOperationWithAsset = ActiveOperationRow & { asset: AssetOfOperation };
+
+type AssetOfOperation = { id: string; source: "KRAKEN" | "MANUAL"; symbol: string; name: string; assetClass: string };
+
+// An operation of a KRAKEN asset that is not void, with its user, the base currency of that user,
+// and the symbol, for the price update.
+export type KrakenOperationRow = ActiveOperationRow & { userId: string; baseCurrency: string | null; symbol: string };
 
 // The position in the list after which the next page starts: the time and the rowid of the last row.
 export type OperationPosition = { executedAt: string; rowid: number };
@@ -94,6 +104,93 @@ export async function listActiveOperationsOfAssets(db: Db, userId: string, asset
     })
     .from(operation)
     .where(and(eq(operation.userId, userId), inArray(operation.assetId, assetIds), isNull(operation.voidedAt)))
+    .orderBy(asc(rowid));
+}
+
+// The operations of the user that are not void, with their asset, in the sequence of their creation.
+export async function listActiveOperationsWithAsset(db: Db, userId: string): Promise<ActiveOperationWithAsset[]> {
+  return db
+    .select({
+      id: operation.id,
+      accountId: operation.accountId,
+      assetId: operation.assetId,
+      type: operation.type,
+      quantity: operation.quantity,
+      unitPrice: operation.unitPrice,
+      fee: operation.fee,
+      executedAt: operation.executedAt,
+      asset: { id: asset.id, source: asset.source, symbol: asset.symbol, name: asset.name, assetClass: asset.assetClass },
+    })
+    .from(operation)
+    .innerJoin(asset, eq(asset.id, operation.assetId))
+    .where(and(eq(operation.userId, userId), isNull(operation.voidedAt)))
+    .orderBy(asc(rowid));
+}
+
+// The asset if the user has an operation of it, void or not; else null. An asset that only a
+// different user holds is null.
+export async function findOperatedAsset(db: Db, userId: string, assetId: string): Promise<AssetOfOperation | null> {
+  const rows = await db
+    .select({ id: asset.id, source: asset.source, symbol: asset.symbol, name: asset.name, assetClass: asset.assetClass })
+    .from(operation)
+    .innerJoin(asset, eq(asset.id, operation.assetId))
+    .where(and(eq(operation.userId, userId), eq(operation.assetId, assetId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+// The assets of the user that have the provenance mark (spec 7.5): an operation that is not void,
+// whose activity item comes from an agent and has no review time. An item of the sync has no mark.
+export async function listUnreviewedAgentAssetIds(db: Db, userId: string): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ assetId: operation.assetId })
+    .from(operation)
+    .innerJoin(activity, and(eq(activity.id, operation.activityId), eq(activity.userId, userId)))
+    .where(
+      and(
+        eq(operation.userId, userId),
+        isNull(operation.voidedAt),
+        eq(activity.actor, "AGENT"),
+        isNull(activity.reviewedAt),
+      ),
+    );
+  return rows.map((row) => row.assetId);
+}
+
+function selectKrakenOperations(db: Db) {
+  return db
+    .select({
+      userId: operation.userId,
+      baseCurrency: userSettings.baseCurrency,
+      symbol: asset.symbol,
+      id: operation.id,
+      accountId: operation.accountId,
+      assetId: operation.assetId,
+      type: operation.type,
+      quantity: operation.quantity,
+      unitPrice: operation.unitPrice,
+      fee: operation.fee,
+      executedAt: operation.executedAt,
+    })
+    .from(operation)
+    .innerJoin(asset, eq(asset.id, operation.assetId))
+    .leftJoin(userSettings, eq(userSettings.userId, operation.userId));
+}
+
+// THE ONE QUERY OF A USER TABLE WITHOUT A USER FILTER (plan 1, Global Constraints). The operations
+// that are not void of the KRAKEN assets of all the users, by user, then in the sequence of their
+// creation. Only refreshPrices calls it, for the price job: the job updates the prices of each asset
+// that a user holds. Never use it for a read or a write of one user: use listKrakenOperationsOfUser.
+export async function listKrakenOperationsOfAllUsers(db: Db): Promise<KrakenOperationRow[]> {
+  return selectKrakenOperations(db)
+    .where(and(eq(asset.source, "KRAKEN"), isNull(operation.voidedAt)))
+    .orderBy(asc(operation.userId), asc(rowid));
+}
+
+// The same rows for one user, in the sequence of their creation.
+export async function listKrakenOperationsOfUser(db: Db, userId: string): Promise<KrakenOperationRow[]> {
+  return selectKrakenOperations(db)
+    .where(and(eq(operation.userId, userId), eq(asset.source, "KRAKEN"), isNull(operation.voidedAt)))
     .orderBy(asc(rowid));
 }
 

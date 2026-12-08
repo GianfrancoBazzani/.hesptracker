@@ -41,3 +41,6 @@ export {
 export { listOperations, type OperationFilter } from "./operations/read";
 export { restoreOperation, voidOperation } from "./operations/void";
 export { undoActivity } from "./operations/undo";
+export { refreshPrices } from "./prices";
+export { getPortfolio, getPosition, type Portfolio, type PositionView } from "./portfolio";
+export { getContext, type Context } from "./context";

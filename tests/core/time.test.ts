@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayBefore, localDay, parseInstant, utcDay } from "@/core/time";
+import { dayAfter, dayBefore, localDay, parseInstant, utcDay } from "@/core/time";
 
 describe("parseInstant", () => {
   it("gives the UTC ISO text of a time with an offset", () => {
@@ -41,10 +41,12 @@ describe("days", () => {
     expect(localDay("2026-12-08T03:00:00.000Z", "America/Lima")).toBe("2026-12-07");
   });
 
-  it("gives the UTC day and the day before", () => {
+  it("gives the UTC day, the day before, and the day after", () => {
     expect(utcDay("2026-12-08T23:30:00.000Z")).toBe("2026-12-08");
     expect(dayBefore("2026-03-01")).toBe("2026-02-28");
     expect(dayBefore("2028-03-01")).toBe("2028-02-29");
     expect(dayBefore("2027-01-01")).toBe("2026-12-31");
+    expect(dayAfter("2028-02-28")).toBe("2028-02-29");
+    expect(dayAfter("2026-12-31")).toBe("2027-01-01");
   });
 });

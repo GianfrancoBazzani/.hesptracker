@@ -55,9 +55,18 @@ export function localDay(utcIso: string, timeZone: string | null): string {
 
 // The day before a day.
 export function dayBefore(day: string): string {
+  return addDays(day, -1);
+}
+
+// The day after a day.
+export function dayAfter(day: string): string {
+  return addDays(day, 1);
+}
+
+function addDays(day: string, days: number): string {
   const match = DAY_TEXT.exec(day);
   if (!match) throw new Error(`Not a day (YYYY-MM-DD): ${day}`);
   const date = new Date(0);
-  date.setUTCFullYear(Number(match[1]), Number(match[2]) - 1, Number(match[3]) - 1);
+  date.setUTCFullYear(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + days);
   return date.toISOString().slice(0, 10);
 }

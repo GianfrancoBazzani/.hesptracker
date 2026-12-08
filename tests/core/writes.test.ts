@@ -245,6 +245,18 @@ describe("the write path of the operations", () => {
     );
   });
 
+  it("refuses an executedAt before 1970-01-01T00:00:00Z (R37)", async () => {
+    // Year 0000 with a positive offset is a negative ISO year in UTC; a typo year is a valid date.
+    for (const executedAt of ["0000-01-01T00:30:00+01:00", "0026-12-01T10:00:00Z", "1969-12-31T23:59:59.999Z", "1970-01-01T00:30:00+01:00"]) {
+      const issue = await issueOf(op({ accountId, quantity: "21", executedAt }));
+      expect(issue).toMatchObject({ code: "INVALID_FIELD" });
+      expect(issue!.message).toContain("1970-01-01T00:00:00Z");
+    }
+    expect(await countOperations({ quantity: "21" })).toBe(0);
+    // the floor itself is a valid time
+    expect((await tryWrite(op({ accountId, quantity: "21", executedAt: "1970-01-01T01:00:00+01:00" }))).status).toBe("written");
+  });
+
   it("sets the base currency with the first written operation, and then locks it", async () => {
     expect(await getSettings(deps, human)).toMatchObject({ baseCurrency: null, baseCurrencyLocked: false });
     await write(op({ accountId }));

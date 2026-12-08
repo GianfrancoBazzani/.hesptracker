@@ -637,7 +637,7 @@ expect(computePositions(shuffle(B))).toEqual(computePositions(B));              
 
 Sequence of `writeOperations`:
 1. If the agent already has an item with this request id, give the result of that item and write nothing.
-2. Check the count of operations (`TOO_MANY_OPERATIONS`, index -1) and the format of each field (`INVALID_FIELD`): the quantity is positive, the unit price and the fee are not negative, the type, the currency, the time, and the note length. Then check the currency (`CURRENCY_MISMATCH`), which needs no asset.
+2. Check the count of operations (`TOO_MANY_OPERATIONS`, index -1) and the format of each field (`INVALID_FIELD`): the quantity is positive, the unit price and the fee are not negative, the type, the currency, the time (with its offset, and on or after `1970-01-01T00:00:00Z`: R37), and the note length. Then check the currency (`CURRENCY_MISMATCH`), which needs no asset.
 3. For each `KRAKEN` asset of the operations that have no issue, call `resolveKrakenAsset`. `UNKNOWN_SYMBOL` is an error of that operation. Then call `ensureDailyPrices` one time for each asset, from the day of its earliest operation in the call. A `KRAKEN` asset is global, thus it can stay if the call writes nothing.
 4. Run the other checks below.
 5. If one error exists, give `rejected` with all the errors. If not, and one warning exists and `acceptWarnings` is not true, give `warnings` with all the warnings.

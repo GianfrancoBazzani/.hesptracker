@@ -53,7 +53,7 @@ The code computes. It validates each field, finds possible duplicates, writes th
 1. The agent calls `get_context`: the current time, the time zone, the base currency, and the accounts.
 2. The agent calls `search_assets` if it does not know the asset.
 3. The agent calls `add_operations` with the operations and a request id.
-4. The core validates all the operations.
+4. The core validates all the operations. An execution time needs its offset and must be on or after `1970-01-01T00:00:00Z`.
    - If one operation has an error, the core writes nothing and gives all the errors, for example a sale of more than the held quantity. A call with an error gives no warning.
    - Else, if one operation has a warning (a possible duplicate, or a unit price far from the market price of its day), the core writes nothing and gives all the warnings. The agent tells the user. If the user accepts, the agent calls `add_operations` again with the same operations, the same request id, and the option to accept the warnings (`acceptWarnings`). A warning stops only the first call: the second call writes.
 5. If there is no error and no warning, or if the call accepts the warnings, the core writes the operations and one activity item, with the agent as the author, in one transaction. If the agent repeats a call with the request id of a call that wrote, the core writes nothing again and gives the first result.

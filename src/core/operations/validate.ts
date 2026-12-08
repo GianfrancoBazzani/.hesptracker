@@ -33,6 +33,9 @@ const SYMBOL_TEXT = /^\S+$/;
 
 const AMOUNT_FORM = 'digits and an optional point, at most 18 decimals, with no sign, exponent, comma, or space, for example "0.5"';
 
+// The earliest execution time of an operation: 1970-01-01T00:00:00Z (R37).
+const EARLIEST_EXECUTED_AT_MS = 0;
+
 const CALL_AGAIN = "If the user confirms that it is correct, call again with the same operations and acceptWarnings: true.";
 
 // The operation in its normalized form, or the list of its field errors (with no index).
@@ -71,11 +74,16 @@ export function parseOperation(
   const currency = typeof input.currency === "string" && CURRENCY_TEXT.test(input.currency) ? input.currency.toUpperCase() : null;
   if (currency === null) invalid("The currency must be a code of 3 to 5 letters, for example EUR. Call get_context to get the base currency.");
 
-  const executedAt = parseInstant(input.executedAt);
+  let executedAt = parseInstant(input.executedAt);
   if (executedAt === null)
     invalid(
       "The executedAt must be an ISO 8601 time with its offset, for example 2026-12-08T14:02:00+01:00. Call get_context to get the current time and the time zone.",
     );
+  else if (Date.parse(executedAt) < EARLIEST_EXECUTED_AT_MS) {
+    // A time before 1970 is a typo of the year; year 0000 with an offset has no UTC day (R37).
+    invalid(`The executedAt ${String(input.executedAt)} is before 1970-01-01T00:00:00Z. Check the year of the operation.`);
+    executedAt = null;
+  }
 
   let note: string | null = null;
   if (input.note !== undefined && input.note !== null) {

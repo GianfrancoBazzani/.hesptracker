@@ -1,4 +1,4 @@
-import { and, desc, eq, lt, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { price } from "../schema";
 
@@ -34,6 +34,21 @@ export async function getLatestPriceRow(db: Db, assetId: string, currency: strin
     .orderBy(desc(price.date))
     .limit(1);
   return rows[0] ?? null;
+}
+
+// The stored prices of the assets in the currency from the day fromDay to the day toDay, both included.
+export async function listPriceRowsInRange(
+  db: Db,
+  assetIds: string[],
+  currency: string,
+  fromDay: string,
+  toDay: string,
+): Promise<PriceRow[]> {
+  if (assetIds.length === 0) return [];
+  return db
+    .select()
+    .from(price)
+    .where(and(inArray(price.assetId, assetIds), eq(price.currency, currency), gte(price.date, fromDay), lte(price.date, toDay)));
 }
 
 // The most recent complete day before the day, or null. A day is complete if its price was fetched

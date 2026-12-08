@@ -63,7 +63,8 @@ export function dayAfter(day: string): string {
   return addDays(day, 1);
 }
 
-function addDays(day: string, days: number): string {
+// The day `days` days after a day; a negative number gives a day before it.
+export function addDays(day: string, days: number): string {
   const match = DAY_TEXT.exec(day);
   if (!match) throw new Error(`Not a day (YYYY-MM-DD): ${day}`);
   const date = new Date(0);

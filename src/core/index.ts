@@ -43,4 +43,5 @@ export { restoreOperation, voidOperation } from "./operations/void";
 export { undoActivity } from "./operations/undo";
 export { refreshPrices } from "./prices";
 export { getPortfolio, getPosition, type Portfolio, type PositionView } from "./portfolio";
+export { computeValueSeries, getValueSeries, type Period, type ValueSeries } from "./series";
 export { getContext, type Context } from "./context";

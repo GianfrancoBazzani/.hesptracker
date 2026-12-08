@@ -134,7 +134,10 @@ describe("the price update and the portfolio reads", () => {
     // An old price starts an update.
     deps.clock.set("2026-12-08T11:00:00Z");
     deps.prices.current("BTC", "EUR", "41000");
+    const callsBeforeRead = deps.prices.calls.length;
     expect((await getPortfolio(deps, human)).positions[0]).toMatchObject({ price: "41000", priceStale: false });
+    // The update of a read is for the reader only: SOL is held only by the other user.
+    expect(deps.prices.calls.slice(callsBeforeRead).filter((call) => call.includes("SOL"))).toEqual([]);
 
     // The provider is down (Review Focus 4): the read gives the stored price, marked stale, and does not throw.
     deps.clock.set("2026-12-08T12:00:00Z");
@@ -168,5 +171,20 @@ describe("the price update and the portfolio reads", () => {
       accounts: [{ id: accountId, name: "Main", platform: { id: expect.any(String), name: "Kraken", slug: "kraken" } }],
     });
     expect((await getContext(deps, human)).callsign).toBeNull();
+  });
+
+  it("marks a past day's close as stale, also if it was fetched a minute ago (R27)", async () => {
+    // The user holds 1 ETH. The only stored row is the close of 2026-12-07, fetched at 09:59 of
+    // 2026-12-08 (one minute before now). The provider is down, thus the read cannot get today's price.
+    const { human } = await makeUser(deps);
+    const accountId = (await makeAccount(deps, human)).id;
+    await write(human, op({ accountId, asset: { source: "KRAKEN", symbol: "ETH" }, quantity: "1", unitPrice: "2000", executedAt: "2026-12-02T10:00:00Z" }));
+    await seedPrice(deps, { source: "KRAKEN", symbol: "ETH", currency: "EUR", date: "2026-12-07", close: "2400", fetchedAt: "2026-12-08T09:59:00.000Z" });
+    deps.prices.failAll();
+    expect((await getPortfolio(deps, human)).positions[0]).toMatchObject({
+      price: "2400",
+      priceAt: "2026-12-08T09:59:00.000Z",
+      priceStale: true, // the close of a past day is not the current price
+    });
   });
 });

@@ -22,7 +22,7 @@ export type PositionView = {
   invested: Amount;
   price: Amount | null; // the close of the most recent stored day; null with no price
   priceAt: string | null;
-  priceStale: boolean; // priceAt is older than PRICE_MAX_AGE_MS
+  priceStale: boolean; // the price is the close of a past UTC day, or priceAt is older than PRICE_MAX_AGE_MS (R27)
   marketValue: Amount | null;
   weight: Amount | null; // percent of totals.marketValue
   dayChange: Amount | null;
@@ -170,7 +170,8 @@ async function valuePosition(
   const marketValue = quantity.times(D(latest.close));
   view.price = latest.close;
   view.priceAt = latest.fetchedAt;
-  view.priceStale = now.getTime() - Date.parse(latest.fetchedAt) > PRICE_MAX_AGE_MS;
+  // The close of a past day is not the current price, also if it was fetched a minute ago (R27).
+  view.priceStale = latest.date !== today || now.getTime() - Date.parse(latest.fetchedAt) > PRICE_MAX_AGE_MS;
   view.marketValue = toAmount(marketValue);
   view.unrealized = toAmount(marketValue.minus(D(state.invested)));
   valued.marketValue = marketValue;

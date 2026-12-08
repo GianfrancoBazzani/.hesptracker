@@ -3,3 +3,19 @@ export type { Actor, AgentActor } from "./actor";
 export type { Amount } from "./decimal";
 export type { Deps, Logger, LogFields } from "./deps";
 export { CoreError, type ErrorCode } from "./errors";
+export {
+  addActivity,
+  getActivityItem,
+  listActivity,
+  markActivityReviewed,
+  type ActivityDetail,
+  type ActivityFilter,
+  type ActivityPayload,
+  type ActivityType,
+  type ActivityView,
+  type OperationChange,
+  type OperationSnapshot,
+  type SyncRunData,
+} from "./activity";
+export type { OperationView } from "./operations/read";
+export { recordToolCall } from "./trace";

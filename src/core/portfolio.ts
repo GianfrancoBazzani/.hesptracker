@@ -1,9 +1,10 @@
 // The reads of the portfolio and of one position (spec 6.6, 8.3). Each number comes from the
 // operations and the stored prices on each request; no position or total is stored.
 import { listAccountRows } from "@/db/queries/account";
-import { findOperatedAsset, listActiveOperationsWithAsset, listUnreviewedAgentAssetIds } from "@/db/queries/operation";
+import { findOperatedAsset, listActiveOperationsWithAsset } from "@/db/queries/operation";
 import { getLatestPriceRow, getPriceRow } from "@/db/queries/price";
 import { getSettingsRow } from "@/db/queries/settings";
+import { listUnreviewedAgentAssetIds } from "./activity";
 import type { Actor } from "./actor";
 import { D, toAmount, type Amount, type Decimal } from "./decimal";
 import type { Deps } from "./deps";

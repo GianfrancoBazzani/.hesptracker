@@ -4,11 +4,12 @@ import {
   getActivityRow,
   insertActivity,
   listActivityRows,
+  listUnreviewedAgentActivityRows,
   setActivityReviewedAt,
   type ActivityActorColumn,
   type ActivityRow,
 } from "@/db/queries/activity";
-import { listOperationRowsOfItem, type OperationRow } from "@/db/queries/operation";
+import { listOperationRowsOfItem, listOperationStatesOfItems, type OperationRow } from "@/db/queries/operation";
 import { listToolCallsOfActivity } from "@/db/queries/tool-call";
 import { requireHuman, type Actor } from "./actor";
 import type { Amount } from "./decimal";
@@ -210,6 +211,31 @@ export function pendingUndo<T extends { id: string; voidedAt: string | null }>(
     toVoid: operations.filter((operation) => activated.has(operation.id) && operation.voidedAt === null),
     toRestore: operations.filter((operation) => voided.has(operation.id) && operation.voidedAt !== null),
   };
+}
+
+// The assets of the user with the provenance mark (spec 7.5): an item of an agent with no review
+// time whose change is still in effect on an operation of the asset. Its change is in effect on
+// an operation that it made active and that is active now, or that it voided and that is void now:
+// the operations that its undo would change (pendingUndo). Thus a write, a void, and a restore of
+// an agent all give the mark, and a change that a later item reversed gives none. An item of the
+// sync or of the human has no mark.
+export async function listUnreviewedAgentAssetIds(db: Db, userId: string): Promise<string[]> {
+  const items = (await listUnreviewedAgentActivityRows(db, userId)).map(
+    (row) => ({ id: row.id, type: row.type, data: JSON.parse(row.data) }) as { id: string } & ActivityPayload,
+  );
+  const operations = await listOperationStatesOfItems(db, userId, {
+    activityIds: items.map((item) => item.id),
+    operationIds: items.flatMap((item) => namedOperationIds(item.data)),
+  });
+  const assetIds = new Set<string>();
+  for (const item of items) {
+    const named = new Set(namedOperationIds(item.data));
+    const ofItem = operations.filter((operation) => operation.activityId === item.id || named.has(operation.id));
+    const pending = pendingUndo(item, ofItem);
+    if (pending === null) continue;
+    for (const operation of [...pending.toVoid, ...pending.toRestore]) assetIds.add(operation.assetId);
+  }
+  return [...assetIds].sort();
 }
 
 function toView(row: ActivityRow): ActivityView {

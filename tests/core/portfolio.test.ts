@@ -6,6 +6,8 @@ import {
   getPosition,
   markActivityReviewed,
   refreshPrices,
+  restoreOperation,
+  undoActivity,
   voidOperation,
 } from "@/core";
 import type { Actor, OperationInput } from "@/core";
@@ -171,6 +173,47 @@ describe("the price update and the portfolio reads", () => {
       accounts: [{ id: accountId, name: "Main", platform: { id: expect.any(String), name: "Kraken", slug: "kraken" } }],
     });
     expect((await getContext(deps, human)).callsign).toBeNull();
+  });
+
+  it("shows the provenance mark for an unreviewed void or restore of an agent (F1)", async () => {
+    const { userId, human } = await makeUser(deps);
+    const agent = await makeAgent(deps, userId);
+    const accountId = (await makeAccount(deps, human)).id;
+    const added = await write(
+      agent,
+      op({ accountId, quantity: "1", executedAt: "2026-12-01T10:00:00Z" }),
+      op({ accountId, quantity: "2", executedAt: "2026-12-02T10:00:00Z" }),
+    );
+    const btcId = added.operations[0].asset.id;
+    const first = added.operations[0].id;
+    const mark = async () => (await getPosition(deps, human, btcId)).unreviewed;
+    expect(await mark()).toBe(true); // the write of the agent
+    await markActivityReviewed(deps, human, added.activityId);
+    expect(await mark()).toBe(false);
+
+    // The agent voids the first operation: the holding changed (3 → 2), and the human did not review it.
+    const voided = await voidOperation(deps, agent, first);
+    expect(await getPosition(deps, human, btcId)).toMatchObject({ quantity: "2", unreviewed: true });
+    await markActivityReviewed(deps, human, voided.activityId);
+    expect(await mark()).toBe(false);
+
+    // The agent restores it: the restored operation is active, and its item has no review.
+    const restored = await restoreOperation(deps, agent, first);
+    expect(await getPosition(deps, human, btcId)).toMatchObject({ quantity: "3", unreviewed: true });
+    await markActivityReviewed(deps, human, restored.activityId);
+    expect(await mark()).toBe(false);
+
+    // The human undoes an unreviewed void of the agent: the change of the agent is no longer in effect.
+    const again = await voidOperation(deps, agent, first);
+    expect(await mark()).toBe(true);
+    await undoActivity(deps, human, again.activityId);
+    expect(await getPosition(deps, human, btcId)).toMatchObject({ quantity: "3", unreviewed: false });
+
+    // A void of the human, and an item of the agent whose operations the human voided, give no mark.
+    const late = await write(agent, op({ accountId, quantity: "4", executedAt: "2026-12-03T10:00:00Z" }));
+    expect(await mark()).toBe(true);
+    await voidOperation(deps, human, late.operations[0].id);
+    expect(await mark()).toBe(false);
   });
 
   it("marks a past day's close as stale, also if it was fetched a minute ago (R27)", async () => {

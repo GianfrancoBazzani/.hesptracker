@@ -68,6 +68,17 @@ export async function listActivityRows(
     .limit(limit);
 }
 
+// The items of the user from an agent with no review time, for the provenance mark (spec 7.5).
+export async function listUnreviewedAgentActivityRows(
+  db: Db,
+  userId: string,
+): Promise<Pick<ActivityRecord, "id" | "type" | "data">[]> {
+  return db
+    .select({ id: activity.id, type: activity.type, data: activity.data })
+    .from(activity)
+    .where(and(eq(activity.userId, userId), eq(activity.actor, "AGENT"), isNull(activity.reviewedAt)));
+}
+
 // The item of the user with this id, or null: an item of a different user is null.
 export async function getActivityRow(db: Db, userId: string, activityId: string): Promise<ActivityRow | null> {
   const rows = await selectRows(db, userId)

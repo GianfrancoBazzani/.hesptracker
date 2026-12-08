@@ -4,11 +4,12 @@ import { SignInView } from "@/components/views/sign-in-view";
 import { ActivityPageView } from "@/components/views/activity-page-view";
 import { ActivityItemView } from "@/components/views/activity-item-view";
 import { AgentsView } from "@/components/views/agents-view";
+import { PositionPageView } from "@/components/views/position-page-view";
 import { HoldingsView } from "@/components/views/holdings-view";
 import { OverviewView } from "@/components/views/overview-view";
 import {
   count, emptyPortfolio, emptySeries, noop, noopAction, sampleAgents, sampleDetail, sampleDetailOf, renderView, sampleActivity, sampleDisplay, samplePortfolio,
-  samplePortfolioNoPrice, samplePortfolioOf, sampleOperations, sampleSeries,
+  samplePortfolioNoPrice, samplePortfolioOf, sampleManualPosition, samplePosition, sampleOperations, sampleSeries,
 } from "../fixtures/views";
 
 test("Sign-in and Consent: one primary button, the client name as plain text", () => {
@@ -65,4 +66,14 @@ test("Agents: one block, edit and remove, no modes and no pause", () => {
   expect(g.html).toContain("◆"); expect(g.html).toContain("Edit"); expect(g.html).toContain("Remove");
   expect(g.html).not.toMatch(/\bAuto\b|\bAsk\b|\bOff\b|Pause/);
   expect(renderView(<AgentsView agents={[]} onUpdate={noopAction} onRemove={noopAction} display={sampleDisplay} />).html).toContain('href="/settings#connect"');
+});
+
+test("Position: the hero, the operations, the incomplete history, and a MANUAL asset", () => {
+  const props = { series: sampleSeries, period: "1M" as const, operations: sampleOperations, hasMoreOperations: true, currency: "EUR", display: sampleDisplay };
+  const p = renderView(<PositionPageView position={samplePosition} {...props} />);
+  expect(p.sections).toBe(2); expect(p.primaries).toBe(0);
+  expect(p.html).toContain("Average cost"); expect(p.html).not.toContain("is incomplete");
+  expect(p.html).toContain(`/activity?assetId=${samplePosition.asset.id}#ledger`);
+  expect(renderView(<PositionPageView position={{ ...samplePosition, historyIncomplete: true }} {...props} />).html).toContain("Record the missing purchase");
+  expect(renderView(<PositionPageView position={sampleManualPosition} {...props} />).html).toContain("—");
 });

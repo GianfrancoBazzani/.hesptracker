@@ -124,3 +124,9 @@ export const sampleAgents: AgentView[] = [
   { id: "agent-1", callsign: "CLA", name: "Claude", lastSeenAt: minutesAgo(2), removedAt: null },
   { id: "agent-2", callsign: "CUR", name: "Cursor <i>x</i>", lastSeenAt: minutesAgo(4000), removedAt: null },
 ];
+
+export const samplePosition: PositionView = positionOf("BTC", {
+  quantity: "1.5", byAccount: [{ accountId: "acc-1", accountName: "Main", quantity: "1" }, { accountId: "acc-2", accountName: "Kraken", quantity: "0.5" }],
+});
+
+export const sampleManualPosition: PositionView = samplePortfolioNoPrice.positions[1];

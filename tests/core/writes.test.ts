@@ -98,6 +98,19 @@ describe("the write path of the operations", () => {
     );
     expect((await issueOf(op({ accountId, asset: eth, type: "SELL" })))!.message).toContain("Record the missing purchase first.");
 
+    // R35: an asset of the catalogue in a currency that the provider does not quote
+    deps.prices.current("DOT", "USD", "5");
+    const usd = await makeUser(deps, { baseCurrency: "USD" });
+    const usdAgent = await makeAgent(deps, usd.userId);
+    const usdAccount = await makeAccount(deps, usd.human);
+    expect(
+      (await addOperations(deps, usdAgent, { requestId: "usd-dot", operations: [op({ accountId: usdAccount.id, asset: { source: "KRAKEN", symbol: "DOT" }, currency: "USD" })] })).status,
+    ).toBe("written");
+    expect(await issueOf(op({ accountId, quantity: "16", asset: { source: "KRAKEN", symbol: "DOT" } }))).toMatchObject({
+      code: "UNKNOWN_SYMBOL",
+      message: expect.stringContaining("DOT in EUR"),
+    });
+
     // an account of a different user does not exist for this user
     const other = await makeUser(deps);
     const otherAccount = await makeAccount(deps, other.human);

@@ -15,6 +15,16 @@ export async function hasPriceOnOrBefore(db: Db, assetId: string, currency: stri
   return rows.length > 0;
 }
 
+// True if a price of the asset in the currency is stored for any day.
+export async function hasPriceOfPair(db: Db, assetId: string, currency: string): Promise<boolean> {
+  const rows = await db
+    .select({ date: price.date })
+    .from(price)
+    .where(and(eq(price.assetId, assetId), eq(price.currency, currency)))
+    .limit(1);
+  return rows.length > 0;
+}
+
 // The stored price of one day, or null.
 export async function getPriceRow(db: Db, assetId: string, currency: string, date: string): Promise<PriceRow | null> {
   const rows = await db

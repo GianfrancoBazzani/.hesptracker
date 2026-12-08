@@ -534,7 +534,7 @@ getDeps(requestId?: string): Deps                                 // the real da
 
 Rules:
 - `ensureDailyPrices`: if no stored row of the asset and the currency is on or before `fromDay`, get the daily prices from `fromDay` and write each past day. If `fromDay` is the current UTC day, and the row of the current day is absent or older than `PRICE_MAX_AGE_MS`, write `getCurrentPrice` in that row. A failure of the provider goes to the log and does not throw.
-- `resolveKrakenAsset` makes the symbol uppercase. If the catalogue has the asset, it gives its id with no provider call. If not, it calls `getCurrentPrice`: null gives `UNKNOWN_SYMBOL`; a price creates the global asset. A failure of the provider throws `PROVIDER_UNAVAILABLE`, because the core cannot know if the symbol is correct.
+- `resolveKrakenAsset` makes the symbol uppercase. If the catalogue has the asset and a price of the asset in the currency is stored, it gives its id with no provider call. If not, it calls `getCurrentPrice(symbol, currency)`: null gives `UNKNOWN_SYMBOL`, also for an asset of the catalogue (R35: a position that can never have a price is a silent error); a price creates the global asset if it is absent. A failure of the provider throws `PROVIDER_UNAVAILABLE`, because the core cannot know if the symbol is correct.
 - `searchAssets` gives the catalogue matches first (the `KRAKEN` assets, and the `MANUAL` assets of the user only), then the provider matches, with no duplicate. A failure of the provider gives the catalogue matches only.
 
 - [ ] **Step 1: Record the public responses.** `scripts/record-kraken-public.ts` saves the raw JSON of the Kraken endpoints `AssetPairs`, `Assets`, `Ticker` for BTC/EUR, and `OHLC` for BTC/EUR with the interval 1440. The fixtures hold public market data only.
@@ -550,7 +550,8 @@ expect(daily.some((d) => d.date === "<the last day of the fixture, which was the
 // assets.test.ts: the clock is at 2026-12-08T10:00:00Z
 expect(await resolveKrakenAsset(deps, "btc", "EUR")).toEqual({ id: expect.any(String) });
 expect(await resolveKrakenAsset(deps, "NOPE", "EUR")).toEqual({ code: "UNKNOWN_SYMBOL" });
-deps.prices.failAll(); expect(await resolveKrakenAsset(deps, "BTC", "EUR")).toEqual({ id: expect.any(String) });   // in the catalogue: no call
+await seedPrice(deps, { source: "KRAKEN", symbol: "BTC", currency: "EUR", date: "2026-12-01", close: "45000" });
+deps.prices.failAll(); expect(await resolveKrakenAsset(deps, "BTC", "EUR")).toEqual({ id: expect.any(String) });   // in the catalogue, priced in EUR: no call (R35)
 await expect(resolveKrakenAsset(deps, "ETH", "EUR")).rejects.toMatchObject({ code: "PROVIDER_UNAVAILABLE" });
 // ensureDailyPrices
 deps.prices.daily("BTC", "EUR", { "2026-12-05": "47000", "2026-12-06": "48000" });

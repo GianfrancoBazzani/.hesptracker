@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "@/db/client";
 import { findManualAssetRow, findProviderAsset, insertAssetIfAbsent, searchCatalogue } from "@/db/queries/asset";
+import { hasPriceOfPair } from "@/db/queries/price";
 import { getSettingsRow } from "@/db/queries/settings";
 import type { Actor } from "./actor";
 import type { Deps } from "./deps";
@@ -52,10 +53,11 @@ export async function searchAssets(deps: Deps, actor: Actor, input: { query: str
   return matches;
 }
 
-// The id of the KRAKEN asset of the symbol (in uppercase). An asset of the catalogue needs no call.
-// Else the provider must know the pair in the currency: null gives UNKNOWN_SYMBOL, and a price
-// creates the global asset. A failure of the provider throws PROVIDER_UNAVAILABLE, because the
-// core cannot know if the symbol is correct.
+// The id of the KRAKEN asset of the symbol (in uppercase). An asset of the catalogue with a stored
+// price in the currency needs no call. Else the provider must know the pair in the currency (R35):
+// null gives UNKNOWN_SYMBOL, also for an asset of the catalogue, because a position that can never
+// have a price is a silent error; a price creates the global asset if it is absent. A failure of
+// the provider throws PROVIDER_UNAVAILABLE, because the core cannot know if the pair is correct.
 export async function resolveKrakenAsset(
   deps: Deps,
   symbol: string,
@@ -63,7 +65,7 @@ export async function resolveKrakenAsset(
 ): Promise<{ id: string } | { code: "UNKNOWN_SYMBOL" }> {
   const code = symbol.toUpperCase();
   const stored = await findProviderAsset(deps.db, "KRAKEN", code);
-  if (stored) return { id: stored.id };
+  if (stored && (await hasPriceOfPair(deps.db, stored.id, currency))) return { id: stored.id };
 
   let current: Awaited<ReturnType<Deps["prices"]["getCurrentPrice"]>>;
   try {
@@ -72,10 +74,11 @@ export async function resolveKrakenAsset(
     deps.log.error("The price provider failed to check a symbol.", { source: deps.prices.source, symbol: code, currency, error });
     throw new CoreError(
       "PROVIDER_UNAVAILABLE",
-      `The price provider is not available, thus the symbol ${code} cannot be checked. Try again in a minute.`,
+      `The price provider is not available, thus the symbol ${code} in ${currency} cannot be checked. Try again in a minute.`,
     );
   }
   if (current === null) return { code: "UNKNOWN_SYMBOL" };
+  if (stored) return { id: stored.id };
 
   await insertAssetIfAbsent(deps.db, {
     id: randomUUID(),

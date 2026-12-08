@@ -23,6 +23,34 @@ On top of the MCP server, .hespTracker includes a UI where you can create agents
 
 ## Getting started
 
+The core, the auth, and the database come in part 1 of the build. Until part 1 is merged, the dashboard runs on stubs, and each page goes to the Sign-in page.
+
+```sh
+pnpm install
+pnpm dev            # http://localhost:3000
+pnpm test           # Vitest
+pnpm check:style    # the search checks of STYLE.md section 16.7
+```
+
+### Pages
+
+| Route | What it shows |
+| --- | --- |
+| `/` | Overview: the net asset value, the chart, the holdings, and the last five changes |
+| `/holdings` | All the positions |
+| `/positions/<assetId>` | One position: its value, its chart, its numbers, and its operations |
+| `/activity` | Each change with its author, and the ledger of the operations |
+| `/activity/<id>` | One change: its operations, the trace of the tool calls, and the `Undo` button |
+| `/agents` | The connected agents: change a callsign or a name, or remove an agent |
+| `/settings` | Connect an agent, the preferences, log out, and delete the user account |
+
+### Connect an agent
+
+The Settings page shows the URL of the MCP server: `<your deploy>/api/mcp`.
+
+- Claude Code: `claude mcp add --transport http hesptracker <url>`, then log in with GitHub when the agent asks.
+- Claude: open Settings, then Connectors, then Add custom connector, and paste the URL.
+
 ## Team
 
 - Francisco Rodriguez-Carretero Roldan ([@Flamyon](https://github.com/Flamyon))

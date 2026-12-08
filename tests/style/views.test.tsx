@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { ConsentView } from "@/components/views/consent-view";
 import { SignInView } from "@/components/views/sign-in-view";
@@ -34,6 +35,7 @@ test("Overview and Holdings", () => {
   expect(np.html).toContain("—"); expect(np.html).toMatch(/· 4m/);
   expect(renderView(<OverviewView portfolio={samplePortfolioNoPrice} series={sampleSeries} period="1M" activity={[]} display={sampleDisplay} />).html).toContain("The total is incomplete");
   expect(count(renderView(<HoldingsView portfolio={samplePortfolioOf(12)} display={sampleDisplay} />).html, 'data-row="holding"')).toBe(12);
+  expect(np.sections).toBe(1); expect(np.primaries).toBe(0);
   expect(np.html).toContain("Changed by an agent. Not reviewed yet.");
 });
 
@@ -88,4 +90,9 @@ test("Settings: connect, preferences, account, and the block of plan 3", () => {
   expect(s.html).toContain("Log out"); expect(s.html).toContain("Delete account");
   const withBlock = renderView(<SettingsView settings={sampleSettings} mcpUrl="x" {...handlers} exchanges={<section>Exchanges</section>} display={sampleDisplay} />);
   expect(withBlock.sections).toBe(4);
+});
+
+test("no view imports an action", () => {
+  const dir = "src/components/views";
+  for (const file of readdirSync(dir)) expect(readFileSync(`${dir}/${file}`, "utf8"), file).not.toMatch(/@\/app\/actions/);
 });

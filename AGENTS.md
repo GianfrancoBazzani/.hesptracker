@@ -67,7 +67,7 @@ The product fails, even if it operates, if one of these anti-goals occurs:
 
 ## Structure of the source
 
-Part 1 of the build is in progress. Tasks 1 to 13 of plan 1 are built. The lines below say which folders the later tasks and plans fill.
+Part 1 of the build is in progress. Tasks 1 to 14 of plan 1 are built. The lines below say which folders the later tasks and plans fill.
 
 ```
 src/
@@ -78,8 +78,8 @@ src/
   db/migrations/   SQL that `pnpm db:generate` writes; do not edit it by hand
   providers/       price provider interface, Kraken implementation through CCXT, retry on a network error
   mcp/             server.ts: one MCP server for each request; it has only the temporary tool `whoami` until Task 15 adds the tools
-  app/             Next.js routes: Sign-in and Consent pages, api/auth, api/mcp, the OAuth metadata routes, globals.css; Task 14 adds api/jobs
-  lib/             env validation, Better Auth configuration (auth.ts) and its client for the pages (auth-client.ts), allowlist, the one Db of the application (db.ts), getDeps, logger, session
+  app/             Next.js routes: Sign-in and Consent pages, api/auth, api/mcp, the OAuth metadata routes, api/jobs/prices (the price job, with the secret `CRON_SECRET`), globals.css
+  lib/             env validation, Better Auth configuration (auth.ts) and its client for the pages (auth-client.ts), allowlist, the one Db of the application (db.ts), getDeps, logger, session, job-auth.ts (the check of the secret of a job route)
   proxy.ts         sends a page request with no session cookie to the Sign-in page
   connectors/      not created yet: the exchange connector of plan 3
   components/      not created yet: the UI components of STYLE.md, plan 2

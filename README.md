@@ -27,7 +27,7 @@ The design is in the [spec](docs/superpowers/specs/2026-12-08-hesptracker-core-d
 
 ### Architecture
 
-- One Next.js application holds the MCP server, the pages, the auth routes, and the job routes (the job routes come with Task 14 of plan 1).
+- One Next.js application holds the MCP server, the pages, the auth routes, and the job routes. The job route `/api/jobs/prices` updates the stored prices; the scheduler of Vercel calls it once a day (`vercel.json`), with the secret `CRON_SECRET`.
 - The core (`src/core/`) holds all the rules. It runs and is tested without an agent. A lint rule stops it from importing the web framework, the MCP SDK, or Drizzle.
 - The other layers are thin. The MCP route, the pages, and the job routes call the core. They hold no rules.
 - Only `src/db/` uses Drizzle. The database is SQLite through libSQL: a local file in development, a hosted Turso database in the deploy.
@@ -87,7 +87,7 @@ The build has three parts, each with its own plan.
 
 | Part | Plan | State |
 | --- | --- | --- |
-| 1. Core and MCP server | [plan 1](docs/superpowers/plans/2026-12-08-hesptracker-1-core-mcp.md) | In progress. Built (Tasks 1 to 13): the skeleton and CI, the environment check, the database and its queue, the auth with the allowlist and the Sign-in and Consent pages, the MCP route with a temporary `whoami` tool, the activity record, the settings and accounts, the Kraken price provider and the asset catalogue, the agent records, the positions, the write of operations with its errors, warnings, and request ids, the void and the restore, the undo, the price update, the portfolio and position reads, the context, and the value series. Next: the price job route (Task 14), the MCP tools (Task 15), and the isolation and full-loop tests (Task 16). |
+| 1. Core and MCP server | [plan 1](docs/superpowers/plans/2026-12-08-hesptracker-1-core-mcp.md) | In progress. Built (Tasks 1 to 14): the skeleton and CI, the environment check, the database and its queue, the auth with the allowlist and the Sign-in and Consent pages, the MCP route with a temporary `whoami` tool, the activity record, the settings and accounts, the Kraken price provider and the asset catalogue, the agent records, the positions, the write of operations with its errors, warnings, and request ids, the void and the restore, the undo, the price update, the portfolio and position reads, the context, the value series, and the price job route. Next: the MCP tools (Task 15), and the isolation and full-loop tests (Task 16). |
 | 2. Dashboard | [plan 2](docs/superpowers/plans/2026-12-08-hesptracker-2-dashboard.md) | Not started |
 | 3. Sync with Kraken | [plan 3](docs/superpowers/plans/2026-12-08-hesptracker-3-sync.md) | Not started |
 
@@ -168,9 +168,12 @@ You need accounts on GitHub, [Turso](https://turso.tech) (with the `turso` CLI),
    ```
    Migrate before the first deploy. At its start, Better Auth records the MCP resource in the table `oauth_resource`. If the application started before the migration, deploy again after it.
 4. **Vercel project.** Import the repository. In Settings > Environment Variables, set each variable of `.env.example` for Production: `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `ENCRYPTION_KEYS`, `CRON_SECRET`, and `GITHUB_ALLOWLIST` (your GitHub login). The comments of `.env.example` say how to make each secret. Then deploy.
+   The production deploy also registers the cron job of `vercel.json`: a GET on `/api/jobs/prices` once a day (the Hobby plan permits one run each day, at some time in the hour 03:00 to 03:59 UTC). Vercel sends the value of `CRON_SECRET` as `Authorization: Bearer <CRON_SECRET>`. Between two runs, a read of the portfolio updates the prices of its user.
 5. **Check the routes.**
    ```bash
    curl -i -X POST <BETTER_AUTH_URL>/api/mcp                                       # 401, with WWW-Authenticate: Bearer resource_metadata="..."
+   curl -i <BETTER_AUTH_URL>/api/jobs/prices                                        # 401: the job route needs its secret
+   curl -H "Authorization: Bearer $CRON_SECRET" <BETTER_AUTH_URL>/api/jobs/prices   # {"updated":<n>,"failed":0}, with CRON_SECRET set in your shell
    curl <BETTER_AUTH_URL>/.well-known/oauth-protected-resource/api/mcp              # resource and authorization_servers
    curl <BETTER_AUTH_URL>/.well-known/oauth-authorization-server/api/auth           # issuer <BETTER_AUTH_URL>/api/auth, code_challenge_methods_supported ["S256"]
    ```

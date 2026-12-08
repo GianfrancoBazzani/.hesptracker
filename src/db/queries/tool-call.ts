@@ -1,5 +1,5 @@
 // The queries of the table tool_call, the trace of the MCP calls. Each takes the user id.
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, gt, sql } from "drizzle-orm";
 import type { Db } from "../client";
 import { toolCall } from "../schema";
 
@@ -27,4 +27,13 @@ export async function listToolCallsOfActivity(db: Db, userId: string, activityId
     .from(toolCall)
     .where(and(eq(toolCall.userId, userId), eq(toolCall.activityId, activityId)))
     .orderBy(asc(toolCall.createdAt), asc(sql`${toolCall}.rowid`));
+}
+
+// The calls of one agent of the user whose time is strictly after `after` (an ISO UTC time).
+export async function countToolCallsOfAgentAfter(db: Db, userId: string, agentId: string, after: string): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(toolCall)
+    .where(and(eq(toolCall.userId, userId), eq(toolCall.agentId, agentId), gt(toolCall.createdAt, after)));
+  return row?.n ?? 0;
 }

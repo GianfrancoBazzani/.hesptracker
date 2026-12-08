@@ -76,7 +76,9 @@ The code computes. It validates each field, finds possible duplicates, writes th
 
 - An allowlist of GitHub logins says who can register (`GITHUB_ALLOWLIST`; empty lets all users register).
 - An MCP client logs in through OAuth with PKCE. The consent of the user is the authorization of the agent.
-- The human can remove an agent. The removal revokes its tokens and its consent, and the MCP route refuses its token on the next call.
+- The human can remove an agent. The removal revokes its tokens and its consent, and the MCP route refuses its token on the next call (401).
+- Each agent makes at most 60 tool calls in 60 seconds. Above the limit, the MCP route gives a 429 status with `Retry-After: 60`. The limit is for each agent: a different agent of the same user is not stopped.
+- The MCP layer records each tool call (the tool, the parsed input, the status, and the duration) as the trace of the activity item. An input that does not parse is recorded with only the names of its incorrect fields.
 - Each query on a user table filters on the user id.
 - The secrets are environment variables. The application checks them when it loads. None is in the repository.
 - An exchange key never goes through the conversation, a tool, or a log. It goes in through the settings page only (later part).
@@ -87,11 +89,11 @@ The build has three parts, each with its own plan.
 
 | Part | Plan | State |
 | --- | --- | --- |
-| 1. Core and MCP server | [plan 1](docs/superpowers/plans/2026-12-08-hesptracker-1-core-mcp.md) | In progress. Built (Tasks 1 to 14): the skeleton and CI, the environment check, the database and its queue, the auth with the allowlist and the Sign-in and Consent pages, the MCP route with a temporary `whoami` tool, the activity record, the settings and accounts, the Kraken price provider and the asset catalogue, the agent records, the positions, the write of operations with its errors, warnings, and request ids, the void and the restore, the undo, the price update, the portfolio and position reads, the context, the value series, and the price job route. Next: the MCP tools (Task 15), and the isolation and full-loop tests (Task 16). |
+| 1. Core and MCP server | [plan 1](docs/superpowers/plans/2026-12-08-hesptracker-1-core-mcp.md) | In progress. Built (Tasks 1 to 15): the skeleton and CI, the environment check, the database and its queue, the auth with the allowlist and the Sign-in and Consent pages, the MCP route with its access check and its rate limit, the activity record, the settings and accounts, the Kraken price provider and the asset catalogue, the agent records, the positions, the write of operations with its errors, warnings, and request ids, the void and the restore, the undo, the price update, the portfolio and position reads, the context, the value series, the price job route, and the eight MCP tools with their trace. Next: the isolation and full-loop tests (Task 16). |
 | 2. Dashboard | [plan 2](docs/superpowers/plans/2026-12-08-hesptracker-2-dashboard.md) | Not started |
 | 3. Sync with Kraken | [plan 3](docs/superpowers/plans/2026-12-08-hesptracker-3-sync.md) | Not started |
 
-The core functions of the steps above are built. The MCP tools that call them (`get_context`, `search_assets`, `add_operations`) come with Task 15 of plan 1. The undo and the review are core functions; the dashboard buttons that call them come with plan 2.
+The MCP tools of the first version are built: `get_context`, `search_assets`, `create_account`, `add_operations`, `list_operations`, `void_operation`, `restore_operation`, and `get_portfolio` (`src/mcp/tools/`). Each tool calls one core function. The server sends the agent an `instructions` text with the sequence above and the rules: decimal strings, times with their offset, a new request id for each new write, no arithmetic, and each warning told to the user. The undo and the review are core functions; the dashboard buttons that call them come with plan 2.
 
 ## Reference apps
 
@@ -177,8 +179,8 @@ You need accounts on GitHub, [Turso](https://turso.tech) (with the `turso` CLI),
    curl <BETTER_AUTH_URL>/.well-known/oauth-protected-resource/api/mcp              # resource and authorization_servers
    curl <BETTER_AUTH_URL>/.well-known/oauth-authorization-server/api/auth           # issuer <BETTER_AUTH_URL>/api/auth, code_challenge_methods_supported ["S256"]
    ```
-6. **Claude Code.** Run `claude mcp add --transport http hesptracker <BETTER_AUTH_URL>/api/mcp`. In Claude Code, run `/mcp`, select `hesptracker`, and authenticate: the browser opens the Sign-in page, then the Consent page; select `Allow`. Ask Claude Code to call the tool `whoami` two times. Expected: the two results show your user id and the same client id.
-7. **Claude custom connector.** In Claude, open Settings > Connectors > Add custom connector, and give the URL `<BETTER_AUTH_URL>/api/mcp`. Connect: log in, select `Allow`, then ask Claude to call `whoami` two times. Expected: your user id (the same as in step 6) and a client id that is the same in the two calls.
+6. **Claude Code.** Run `claude mcp add --transport http hesptracker <BETTER_AUTH_URL>/api/mcp`. In Claude Code, run `/mcp`, select `hesptracker`, and authenticate: the browser opens the Sign-in page, then the Consent page; select `Allow`. Ask Claude Code to call the tool `get_context` two times. Expected: the first call creates the agent; the two results show the same callsign, thus the same agent record for this client.
+7. **Claude custom connector.** In Claude, open Settings > Connectors > Add custom connector, and give the URL `<BETTER_AUTH_URL>/api/mcp`. Connect: log in, select `Allow`, then ask Claude to call `get_context` two times. Expected: the same callsign in the two calls, and a callsign that is different from the one of step 6 (a different client is a different agent).
 8. **PKCE is mandatory.** Find a registered client and its redirect URI: `turso db shell hesptracker "select client_id, redirect_uris from oauth_client"`. Send an authorization request with no `code_challenge` (encode each value with `encodeURIComponent`):
    ```bash
    curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' \

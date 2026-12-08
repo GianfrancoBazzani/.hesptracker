@@ -11,8 +11,9 @@ export const PAGE_SIZE_MAX = 100;
 export const PRICE_MAX_AGE_MS = 15 * 60 * 1000;
 // A unit price more than this ratio above or below the stored market price of its day gives a warning.
 export const PRICE_WARNING_RATIO = 2;
-// The MCP calls in 60 seconds for each user and agent.
+// The MCP calls in MCP_RATE_WINDOW_MS for each user and agent.
 export const MCP_RATE_LIMIT = 60;
+export const MCP_RATE_WINDOW_MS = 60 * 1000;
 // One call to the price provider, and the tries of a call that fails with a network error.
 export const PROVIDER_TIMEOUT_MS = 10000;
 export const PROVIDER_TRIES = 3;

@@ -23,7 +23,8 @@ import type { Actor, AgentActor, Deps } from "@/core";
 import { rawQuery } from "@/db/raw";
 import { runTool } from "@/mcp/run-tool";
 import { tools } from "@/mcp/tools";
-import { makeAccount, makeTestDeps, makeUser, op, seedConsent, seedOAuthClient, type TestDeps } from "../helpers";
+import { makeAccount, makeUser, op, seedConsent, seedOAuthClient } from "../helpers";
+import { makeConnection, makeSyncTestDeps, type SyncTestDeps } from "../sync-helpers";
 
 // The anti-goal "one user can read or change the data of a different user" (spec 2, 10, 12). User A
 // has data of each kind; user B and an agent of user B call each core function and each tool with
@@ -177,16 +178,18 @@ function compareText(x: string, y: string): number {
 }
 
 describe("the isolation of the users", () => {
-  let deps: TestDeps;
+  let deps: SyncTestDeps;
   let A: UserA;
   let B: UserB;
 
   beforeEach(async () => {
-    deps = await makeTestDeps();
+    deps = await makeSyncTestDeps();
     ({ A, B } = await makeTwoUsers(deps));
   });
 
   it("gives user B and its agent nothing of user A, and changes no record of user A", async () => {
+    // Plan 3, Task 6: user A also has an exchange connection, with no order.
+    const connectionIdOfA = await makeConnection(deps, A.human, []);
     // The data of the test: the marker is in each kind of data of user A, and in no data of user B.
     const before = await snapshotOfUser(deps, A.userId);
     for (const table of ["account", "asset", "agent", "operation", "activity", "tool_call"])
@@ -238,9 +241,14 @@ describe("the isolation of the users", () => {
       void_operation: { operationId: A.operationId },
       restore_operation: { operationId: A.voidedOperationId },
       get_portfolio: {},
+      get_sync_status: {},
+      sync_now: { connectionId: connectionIdOfA },
     };
     expect(Object.keys(argsWithIdsOfA).sort()).toEqual(tools.map((t) => t.name).sort()); // a new tool needs its case
     for (const t of tools) expect(JSON.stringify(await runTool(deps, B.agent, t.name, argsWithIdsOfA[t.name])), t.name).not.toContain(A.marker);
+    // The sync tools: the connection of user A is not found, and user B has no connection.
+    expect((await runTool(deps, B.agent, "sync_now", { connectionId: connectionIdOfA })).content[0].text).toMatch(/^NOT_FOUND: /);
+    expect((await runTool(deps, B.agent, "get_sync_status", {})).structuredContent).toEqual({ connections: [] });
 
     // The MANUAL symbol of user A is not an asset of user B: in its own account, user B must give
     // the details, and its write makes a different asset.

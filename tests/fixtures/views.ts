@@ -1,5 +1,5 @@
 // Sample data for the tests of the views. It is not real portfolio data.
-import type { ActivityDetail, ActivityView, OperationSnapshot, OperationView, Portfolio, PositionView, ValueSeries } from "@/core";
+import type { ActivityDetail, ActivityView, AgentView, OperationSnapshot, OperationView, Portfolio, PositionView, ValueSeries } from "@/core";
 import type { Display } from "@/components/display";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -119,3 +119,8 @@ export const sampleDetail: ActivityDetail = {
 export function sampleDetailOf(n: number): ActivityDetail {
   return { ...sampleDetail, operations: Array.from({ length: n }, (_, i) => operation({ id: `op-${i + 1}`, quantity: `${i + 1}` })) };
 }
+
+export const sampleAgents: AgentView[] = [
+  { id: "agent-1", callsign: "CLA", name: "Claude", lastSeenAt: minutesAgo(2), removedAt: null },
+  { id: "agent-2", callsign: "CUR", name: "Cursor <i>x</i>", lastSeenAt: minutesAgo(4000), removedAt: null },
+];

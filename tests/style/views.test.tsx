@@ -3,10 +3,11 @@ import { ConsentView } from "@/components/views/consent-view";
 import { SignInView } from "@/components/views/sign-in-view";
 import { ActivityPageView } from "@/components/views/activity-page-view";
 import { ActivityItemView } from "@/components/views/activity-item-view";
+import { AgentsView } from "@/components/views/agents-view";
 import { HoldingsView } from "@/components/views/holdings-view";
 import { OverviewView } from "@/components/views/overview-view";
 import {
-  count, emptyPortfolio, emptySeries, noop, noopAction, sampleDetail, sampleDetailOf, renderView, sampleActivity, sampleDisplay, samplePortfolio,
+  count, emptyPortfolio, emptySeries, noop, noopAction, sampleAgents, sampleDetail, sampleDetailOf, renderView, sampleActivity, sampleDisplay, samplePortfolio,
   samplePortfolioNoPrice, samplePortfolioOf, sampleOperations, sampleSeries,
 } from "../fixtures/views";
 
@@ -56,4 +57,12 @@ test("Activity item: the trace, the undo, and a maximum of 8 operations", () => 
   const big = renderView(<ActivityItemView item={sampleDetailOf(12)} showAll={false} onUndo={noopAction} display={sampleDisplay} />);
   expect(count(big.html, 'data-row="operation"')).toBe(8); expect(big.html).toContain("all=1");
   expect(count(renderView(<ActivityItemView item={sampleDetailOf(12)} showAll={true} onUndo={noopAction} display={sampleDisplay} />).html, 'data-row="operation"')).toBe(12);
+});
+
+test("Agents: one block, edit and remove, no modes and no pause", () => {
+  const g = renderView(<AgentsView agents={sampleAgents} onUpdate={noopAction} onRemove={noopAction} display={sampleDisplay} />);
+  expect(g.sections).toBe(1); expect(g.primaries).toBe(0);
+  expect(g.html).toContain("◆"); expect(g.html).toContain("Edit"); expect(g.html).toContain("Remove");
+  expect(g.html).not.toMatch(/\bAuto\b|\bAsk\b|\bOff\b|Pause/);
+  expect(renderView(<AgentsView agents={[]} onUpdate={noopAction} onRemove={noopAction} display={sampleDisplay} />).html).toContain('href="/settings#connect"');
 });

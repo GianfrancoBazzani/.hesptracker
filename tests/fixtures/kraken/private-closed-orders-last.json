@@ -1,0 +1,27 @@
+{
+  "error": [],
+  "result": {
+    "closed": {
+      "OTEST6-FFFFF-FFFFFF": {
+        "status": "closed",
+        "opentm": 1795867199.2503,
+        "closetm": 1795867201.7503,
+        "vol": "0.75000000",
+        "vol_exec": "0.75000000",
+        "cost": "2325.00000",
+        "fee": "5.81250",
+        "price": "3100.00",
+        "oflags": "viqc,fciq",
+        "descr": {
+          "pair": "ETHEUR",
+          "type": "buy",
+          "ordertype": "market"
+        },
+        "trades": [
+          "TTEST6-FFFFF-FFFFF1"
+        ]
+      }
+    },
+    "count": 1
+  }
+}

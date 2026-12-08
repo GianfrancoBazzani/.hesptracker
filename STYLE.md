@@ -1073,23 +1073,35 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
 ```tsx
 "use client";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 type Theme = "light" | "dark";
 
-export function ThemeSwitch() {
-  const [theme, setTheme] = useState<Theme | null>(null);
+// The theme lives on <html data-theme>. The switch reads it, so a change by a key or by the settings shows here too.
+function subscribe(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
 
-  useEffect(() => {
-    setTheme(document.documentElement.dataset.theme as Theme);
-  }, []);
+export function useTheme(): Theme | null {
+  return useSyncExternalStore(subscribe, () => document.documentElement.dataset.theme as Theme, () => null);
+}
 
-  function pick(next: Theme) {
-    document.documentElement.dataset.theme = next;
+// "system" removes the saved choice and takes the theme of the device.
+// shortcut: it does not listen to a later change of the device theme until the next load; add a matchMedia listener if users ask.
+export function applyTheme(next: Theme | "system") {
+  if (next === "system") {
+    localStorage.removeItem("theme");
+    next = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  } else {
     localStorage.setItem("theme", next);
-    setTheme(next);
   }
+  document.documentElement.dataset.theme = next;
+}
 
+export function ThemeSwitch() {
+  const theme = useTheme();
   return (
     <div role="group" aria-label="Theme" className="inline-flex gap-0.5 rounded-md bg-bg-subtle p-[3px]">
       {(["light", "dark"] as const).map((t) => (
@@ -1097,7 +1109,7 @@ export function ThemeSwitch() {
           key={t}
           type="button"
           aria-pressed={theme === t}
-          onClick={() => pick(t)}
+          onClick={() => applyTheme(t)}
           className={`type-button h-option rounded-sm px-2.5 transition-colors ${
             theme === t ? "bg-raised text-ink" : "text-ink-muted hover:text-ink"
           }`}
@@ -1110,30 +1122,37 @@ export function ThemeSwitch() {
 }
 ```
 
-`System` lives in settings: it removes the saved value and listens to `matchMedia("(prefers-color-scheme: dark)")`.
+`System` lives in settings: `applyTheme("system")` removes the saved value and takes the theme of the device. The `⇧⌘L` key and the settings use `applyTheme` too.
 
 ### 16.4 Button: `src/components/button.tsx`
+
+`destructive` gives the text `down` (section 11.1).
 
 ```tsx
 type Variant = "primary" | "secondary" | "quiet" | "text" | "agent";
 
 const styles: Record<Variant, string> = {
   primary:   "px-4 bg-accent text-on-accent border border-accent hover:bg-accent-hover hover:border-accent-hover",
-  secondary: "px-4 text-ink border border-control hover:bg-hover",
+  secondary: "px-4 border border-control hover:bg-hover",
   quiet:     "px-4 text-ink-muted border border-line-strong hover:bg-hover",
-  text:      "px-2.5 text-ink-muted hover:text-ink",
+  text:      "px-2.5 hover:text-ink",
   agent:     "px-2.5 text-agent hover:bg-hover",
 };
 
+// Destructive (section 11.1): the text is `down`. Only for the secondary and the text variants.
+const ink: Partial<Record<Variant, string>> = { secondary: "text-ink", text: "text-ink-muted" };
+
 export function Button({
   variant = "secondary",
+  destructive = false,
   className = "",
   ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+}: React.ComponentProps<"button"> & { variant?: Variant; destructive?: boolean }) {
   return (
     <button
+      type="button"
       data-variant={variant}
-      className={`type-button h-control inline-flex items-center gap-2 rounded-md transition-colors duration-100 disabled:cursor-not-allowed disabled:opacity-40 ${styles[variant]} ${className}`}
+      className={`type-button h-control inline-flex items-center gap-2 rounded-md transition-colors duration-100 disabled:cursor-not-allowed disabled:opacity-40 ${styles[variant]} ${destructive ? "text-down" : ink[variant] ?? ""} ${className}`}
       {...props}
     />
   );
@@ -1142,7 +1161,11 @@ export function Button({
 
 ### 16.5 Number: `src/components/num.tsx`
 
+`toNum` changes a decimal string of the core to a number, only in the call of `<Num>` or `<ChangePill>`. `qtyKind` gives the quantity kind of an asset class. `ChangePill` shows the main change of a page with the same sign and zero logic as `<Num>`.
+
 ```tsx
+import { Pill } from "./pill";
+
 type NumKind = "money" | "price" | "qty" | "crypto" | "pct" | "weight";
 
 type NumProps = {
@@ -1156,6 +1179,15 @@ type NumProps = {
 };
 
 const MINUS = "−";
+
+// A decimal string of the core to a number. Use it only in the call of <Num> or <ChangePill>.
+export function toNum(value: string | null | undefined): number | null {
+  return value === null || value === undefined ? null : Number(value);
+}
+
+export function qtyKind(assetClass: string): "crypto" | "qty" {
+  return assetClass === "CRYPTO" ? "crypto" : "qty";
+}
 
 function options(kind: NumKind, abs: number): Intl.NumberFormatOptions {
   switch (kind) {
@@ -1181,18 +1213,25 @@ function format(value: number, kind: NumKind, locale: string, compact: boolean):
   return new Intl.NumberFormat(locale, options(kind, abs)).format(abs);
 }
 
+// The one place of the sign and zero logic (section 5.2). A value that rounds to zero has no sign.
+function signed(value: number, kind: NumKind, locale: string, compact: boolean, change: boolean) {
+  const body = format(value, kind, locale, compact);
+  const isZero = Number(body.replace(/[^\d]/g, "")) === 0;
+  const negative = value < 0 && !isZero;
+  const sign = change ? (isZero ? "" : negative ? MINUS : "+") : negative ? MINUS : "";
+  const direction: "up" | "down" | "zero" = isZero ? "zero" : negative ? "down" : "up";
+  const unit = kind === "pct" || kind === "weight" ? "%" : "";
+  return { body, sign, unit, direction };
+}
+
 export function Num({
   value, kind, change, compact = false, currency, locale = "en-US", className = "",
 }: NumProps) {
   if (value === null || value === undefined || Number.isNaN(value)) {
     return <span className={`text-ink-muted ${className}`}>—</span>;
   }
-  const body = format(value, kind, locale, compact);
-  const isZero = Number(body.replace(/[^\d]/g, "")) === 0;
-  const negative = value < 0 && !isZero;
-  const sign = change ? (isZero ? "" : negative ? MINUS : "+") : negative ? MINUS : "";
-  const unit = kind === "pct" || kind === "weight" ? "%" : "";
-  const color = change ? (isZero ? "text-ink-muted" : negative ? "text-down" : "text-up") : "";
+  const { body, sign, unit, direction } = signed(value, kind, locale, compact, !!change);
+  const color = change ? { zero: "text-ink-muted", down: "text-down", up: "text-up" }[direction] : "";
   const full = format(value, kind, locale, false);
 
   return (
@@ -1203,6 +1242,19 @@ export function Num({
       {sign}{body}{unit}
       {currency && <span className="text-ink-muted"> {currency}</span>}
     </span>
+  );
+}
+
+// The main change of a page (section 5.2, rule 4): `▲ +0.84%` in an up pill, `▼ −0.42%` in a down pill.
+export function ChangePill({ value, locale = "en-US" }: { value: number | null; locale?: string }) {
+  if (value === null || Number.isNaN(value)) return <span className="text-ink-muted">—</span>;
+  const { body, sign, unit, direction } = signed(value, "pct", locale, false, true);
+  if (direction === "zero") return <span className="type-num text-ink-muted">{body}{unit}</span>;
+  return (
+    <Pill tone={direction}>
+      <span aria-hidden="true">{direction === "up" ? "▲" : "▼"}</span>
+      <span className="type-num text-[13px]">{sign}{body}{unit}</span>
+    </Pill>
   );
 }
 ```

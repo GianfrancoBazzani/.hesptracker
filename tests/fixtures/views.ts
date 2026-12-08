@@ -1,6 +1,8 @@
 // Sample data for the tests of the views. It is not real portfolio data.
-import type { ActivityDetail, ActivityView, AgentView, Settings, OperationSnapshot, OperationView, Portfolio, PositionView, ValueSeries } from "@/core";
-import type { Display } from "@/components/display";
+import type {
+  AccountView, ActivityDetail, ActivityView, AgentView, ConnectionView, Settings, OperationSnapshot, OperationView, Portfolio, PositionView, SyncResult, SyncRunData, ValueSeries,
+} from "@/core";
+import type { ActionResult, Display } from "@/components/display";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -15,6 +17,10 @@ export function renderView(el: ReactElement): { html: string; sections: number; 
 
 export const noop = () => {};
 export const noopAction = async () => ({ ok: true as const, data: undefined });
+// A sync action for the views: the result of a run that found no new order.
+export const noopSyncAction = async (): Promise<ActionResult<SyncResult>> => ({ ok: true, data: {
+  activityId: "act-s0", status: "DONE", written: 0, adopted: 0, skipped: [], skippedOtherCurrency: { count: 0, pairs: [] }, skippedCount: 0, hasMore: false, error: null,
+} });
 
 export const NOW = "2026-12-08T14:02:00.000Z";
 export const sampleDisplay: Display = { now: NOW, timeZone: "Europe/Madrid", locale: "en-US" };
@@ -132,3 +138,46 @@ export const samplePosition: PositionView = positionOf("BTC", {
 export const sampleManualPosition: PositionView = samplePortfolioNoPrice.positions[1];
 
 export const sampleSettings: Settings = { baseCurrency: "EUR", baseCurrencyLocked: false, timeZone: "Europe/Madrid", locale: "en-US" };
+
+// Plan 3: sample exchange connections and sync items. Sample data, not real portfolio data.
+export const sampleKrakenAccounts: AccountView[] = [
+  { id: "acc-k1", name: "Kraken", platform: { id: "plat-kraken", name: "Kraken", slug: "kraken" } },
+  { id: "acc-k2", name: "Kraken savings", platform: { id: "plat-kraken", name: "Kraken", slug: "kraken" } },
+];
+
+// One idle connection, one with a run in progress, and one whose last run failed.
+export const sampleConnections: ConnectionView[] = [
+  { id: "conn-1", accountId: "acc-k1", accountName: "Kraken", platformName: "Kraken", lastSyncAt: minutesAgo(90), lastError: null, syncing: false },
+  { id: "conn-2", accountId: "acc-k2", accountName: "Kraken savings", platformName: "Kraken", lastSyncAt: minutesAgo(3000), lastError: null, syncing: true },
+  { id: "conn-3", accountId: "acc-k3", accountName: "Kraken old", platformName: "Kraken", lastSyncAt: null,
+    lastError: "CONNECTOR_UNAVAILABLE: Kraken did not answer. Try again later.", syncing: false },
+];
+
+const syncData = (partial: Partial<SyncRunData> = {}): SyncRunData => ({
+  startedBy: "schedule", connectionId: "conn-1", platformName: "Kraken", written: 3, adopted: 1, adoptedIds: ["op-9"],
+  skipped: [{ externalId: "K-1", pair: "BTC/EUR", reason: "fcib" }], skippedOtherCurrency: { count: 1, pairs: ["ETH/USD"] }, skippedCount: 2,
+  ...partial,
+});
+const syncItem = (id: string, m: number, status: "DONE" | "FAILED", data: SyncRunData): ActivityView =>
+  ({ ...base(id, m), actor: "SYNC", agentCallsign: null, status, type: "SYNC_RUN", data });
+
+export const sampleSyncItem: ActivityView = syncItem("act-s1", 5, "DONE", syncData());
+
+export const sampleFailedSyncItem: ActivityView = syncItem("act-s2", 15, "FAILED", syncData({
+  written: 0, adopted: 0, adoptedIds: [], skipped: [], skippedOtherCurrency: { count: 0, pairs: [] }, skippedCount: 0,
+  error: { code: "CONNECTOR_UNAVAILABLE", message: "Kraken did not answer. Try again later." },
+}));
+
+// A run with 10 skipped orders: 8 that the tracker cannot record, and 2 pairs in a different currency.
+export const sampleSyncDetail: ActivityDetail = {
+  ...syncItem("act-s3", 20, "DONE", syncData({
+    startedBy: "human", written: 2, adopted: 0, adoptedIds: [],
+    skipped: Array.from({ length: 8 }, (_, i) => ({ externalId: `K-${i + 1}`, pair: `S${i + 1}/EUR`, reason: i % 2 ? "UNKNOWN_SYMBOL" : "fcib" })),
+    skippedOtherCurrency: { count: 2, pairs: ["ETH/USD", "SOL/USD"] }, skippedCount: 10,
+  })),
+  canUndo: false, toolCalls: [],
+  operations: [
+    operation({ id: "op-s1", origin: "SYNC", agentCallsign: null, activityId: "act-s3" }),
+    operation({ id: "op-s2", type: "SELL", quantity: "0.1", amount: "4000", origin: "SYNC", agentCallsign: null, activityId: "act-s3" }),
+  ],
+};

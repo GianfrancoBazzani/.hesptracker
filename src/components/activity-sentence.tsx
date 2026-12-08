@@ -25,6 +25,15 @@ export function ActivitySentence({ item, display }: { item: ActivityView; displa
     case "ACCOUNT_CREATED": return <>Created the account {item.data.accountName} on {item.data.platformName}</>;
     case "AGENT_ADDED": return <>Connected the agent {item.data.callsign}</>;
     case "AGENT_REMOVED": return <>Removed the agent {item.data.callsign}</>;
-    default: return <>Changed the portfolio</>; // plan 3 adds the sync and the connection items
+    case "SYNC_RUN": {
+      const d = item.data;
+      if (item.status === "FAILED") return <>{`Sync with ${d.platformName} failed`}</>;
+      const adopted = d.adopted > 0 ? `, adopted ${d.adopted}` : "";
+      const skipped = d.skippedCount > 0 ? `, skipped ${d.skippedCount}` : "";
+      return <>{`Synced ${d.written} operations from ${d.platformName}${adopted}${skipped}`}</>;
+    }
+    case "CONNECTION_ADDED": return <>{`Connected ${item.data.platformName} to the account ${item.data.accountName}`}</>;
+    case "CONNECTION_REMOVED": return <>{`Removed the connection to ${item.data.platformName}`}</>;
+    default: return <>Changed the portfolio</>; // a type that this version does not know
   }
 }

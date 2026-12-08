@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import type { ActivityDetail } from "@/core";
+import type { ActivityDetail, SyncRunData } from "@/core";
 import { StatusPill } from "../activity-list";
 import { ActivitySentence } from "../activity-sentence";
 import { ActorMark } from "../actor-mark";
@@ -14,6 +14,21 @@ import { RelTime } from "../rel-time";
 
 const MAX = 8;
 
+// Who started a run of the sync (plan 3): the schedule, the human, or the callsign of an agent.
+function StartedBy({ who }: { who: string }) {
+  if (who === "schedule") return <>the schedule</>;
+  if (who === "human") return <>You</>;
+  return <ActorMark actor="AGENT" callsign={who} />;
+}
+
+// The orders that a run skipped: one row for each order, then one row for each pair in a different currency.
+function skippedRows(data: SyncRunData): { pair: string; reason: string }[] {
+  return [
+    ...data.skipped.map((s) => ({ pair: s.pair, reason: s.reason })),
+    ...data.skippedOtherCurrency.pairs.map((pair) => ({ pair, reason: "Different currency" })),
+  ];
+}
+
 function Args({ args }: { args: unknown }) {
   const text = JSON.stringify(args) ?? "";
   return <span className="truncate" title={text}>{text.length > 200 ? `${text.slice(0, 200)}…` : text}</span>;
@@ -26,6 +41,9 @@ export function ActivityItemView({ item, showAll, onUndo, display }: {
   const [busy, setBusy] = useState(false);
   const undone = result?.r.ok === true;
   const ops = showAll ? item.operations : item.operations.slice(0, MAX);
+  const sync = item.type === "SYNC_RUN" ? item.data : null;
+  const skipped = sync ? skippedRows(sync) : [];
+  const shownSkipped = showAll ? skipped : skipped.slice(0, MAX);
 
   async function undo() {
     setBusy(true);
@@ -47,11 +65,27 @@ export function ActivityItemView({ item, showAll, onUndo, display }: {
           {item.canUndo && !undone && <Button variant="text" onClick={undo} disabled={busy}>Undo</Button>}
         </div>
       </section>
-      {item.operations.length > 0 && (
+      {(item.operations.length > 0 || sync) && (
         <section aria-labelledby="item-changes" className="flex flex-col gap-2">
           <BlockHeading id="item-changes" title="Changes" count={item.operations.length}
-            link={!showAll && item.operations.length > MAX ? { href: `/activity/${item.id}?all=1`, label: "See all" } : undefined} />
-          <Ledger operations={ops} display={display} />
+            link={!showAll && (item.operations.length > MAX || skipped.length > MAX) ? { href: `/activity/${item.id}?all=1`, label: "See all" } : undefined} />
+          {sync && (
+            <div className="flex flex-col gap-1 text-ink-muted">
+              <p className="flex items-center gap-2">Started by <StartedBy who={sync.startedBy} /></p>
+              {item.status === "FAILED" && sync.error && <p className="text-down"><span aria-hidden="true">✕</span> {sync.error.message}</p>}
+            </div>
+          )}
+          {item.operations.length > 0 && <Ledger operations={ops} display={display} />}
+          {shownSkipped.length > 0 && (
+            <>
+              <h3 className="type-small text-ink-muted">Skipped</h3>
+              <List label="Skipped orders">
+                {shownSkipped.map((s, i) => (
+                  <Row key={i} data-row="skipped" first={<span className="type-num-strong text-ink">{s.pair}</span>} second={s.reason} />
+                ))}
+              </List>
+            </>
+          )}
         </section>
       )}
       {item.toolCalls.length > 0 && (

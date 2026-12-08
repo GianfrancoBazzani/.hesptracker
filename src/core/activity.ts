@@ -8,7 +8,7 @@ import {
   type ActivityActorColumn,
   type ActivityRow,
 } from "@/db/queries/activity";
-import { listOperationRowsOfItem } from "@/db/queries/operation";
+import { listOperationRowsOfItem, type OperationRow } from "@/db/queries/operation";
 import { listToolCallsOfActivity } from "@/db/queries/tool-call";
 import { requireHuman, type Actor } from "./actor";
 import type { Amount } from "./decimal";
@@ -137,19 +137,16 @@ export async function listActivity(
 // One item of the user, with its operations in their current state and its trace. An item of a
 // different user gives NOT_FOUND. The operations are those that the data of the item names
 // (activated, voided, adoptedIds) and those whose activity id is the item, as a SYNC_RUN item has
-// no list of its written operations.
+// no list of its written operations. canUndo is true if the undo of the item changes a minimum of
+// one operation now.
 export async function getActivityItem(deps: Deps, actor: Actor, activityId: string): Promise<ActivityDetail> {
-  const row = await findItem(deps, actor, activityId);
-  const view = toView(row);
-  const operations = await listOperationRowsOfItem(deps.db, actor.userId, {
-    activityId,
-    operationIds: namedOperationIds(view.data),
-  });
+  const view = await findActivity(deps.db, actor.userId, activityId);
+  const operations = await listItemOperations(deps.db, actor.userId, view);
+  const pending = pendingUndo(view, operations);
   const calls = await listToolCallsOfActivity(deps.db, actor.userId, activityId);
   return {
     ...view,
-    // Placeholder: Task 11 computes `canUndo` (ruling R7).
-    canUndo: false,
+    canUndo: pending !== null && pending.toVoid.length + pending.toRestore.length > 0,
     operations: operations.map(toOperationView),
     toolCalls: calls.map((call) => ({
       toolName: call.toolName,
@@ -164,14 +161,54 @@ export async function getActivityItem(deps: Deps, actor: Actor, activityId: stri
 // The human opened the item. Only the first open sets the review time. Only the human reviews.
 export async function markActivityReviewed(deps: Deps, actor: Actor, activityId: string): Promise<void> {
   requireHuman(actor);
-  await findItem(deps, actor, activityId);
+  await findActivity(deps.db, actor.userId, activityId);
   await setActivityReviewedAt(deps.db, actor.userId, activityId, deps.now().toISOString());
 }
 
-async function findItem(deps: Deps, actor: Actor, activityId: string): Promise<ActivityRow> {
-  const row = await getActivityRow(deps.db, actor.userId, activityId);
+// The item of the user, read through `db` (the Db or a transaction). An item of a different user
+// gives NOT_FOUND.
+export async function findActivity(db: Db, userId: string, activityId: string): Promise<ActivityView> {
+  const row = await getActivityRow(db, userId, activityId);
   if (!row) throw new CoreError("NOT_FOUND", "No activity item has this id. List the activity to get the ids.");
-  return row;
+  return toView(row);
+}
+
+// The operations of the user that the item names, in their current state and in the sequence of
+// their creation: the ids of its data, and the operations whose activity id is the item.
+export function listItemOperations(db: Db, userId: string, item: ActivityView): Promise<OperationRow[]> {
+  return listOperationRowsOfItem(db, userId, { activityId: item.id, operationIds: namedOperationIds(item.data) });
+}
+
+// The types of item that have an undo (spec 7.3). The items of an account, an agent, a connection,
+// and a sync run have none.
+const UNDOABLE_TYPES: ReadonlySet<ActivityType> = new Set([
+  "OPERATIONS_ADDED",
+  "OPERATION_VOIDED",
+  "OPERATION_RESTORED",
+  "UNDO",
+]);
+
+type UndoablePayload = Extract<ActivityPayload, { data: OperationChange }>;
+
+function hasUndo(item: ActivityPayload): item is UndoablePayload {
+  return UNDOABLE_TYPES.has(item.type);
+}
+
+// What the undo of the item changes now, from the current state of its operations: it voids the
+// operations that the item made active and that are active now, and restores the operations that
+// the item voided and that are void now. Null if the type has no undo. The undo and canUndo both use
+// this function, thus they always agree.
+export function pendingUndo<T extends { id: string; voidedAt: string | null }>(
+  item: ActivityPayload,
+  operations: T[],
+): { toVoid: T[]; toRestore: T[] } | null {
+  if (!hasUndo(item)) return null;
+  const activated = new Set(item.data.activated);
+  const voided = new Set(item.data.voided);
+  return {
+    toVoid: operations.filter((operation) => activated.has(operation.id) && operation.voidedAt === null),
+    toRestore: operations.filter((operation) => voided.has(operation.id) && operation.voidedAt !== null),
+  };
 }
 
 function toView(row: ActivityRow): ActivityView {

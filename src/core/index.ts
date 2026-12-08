@@ -40,3 +40,4 @@ export {
 } from "./operations/write";
 export { listOperations, type OperationFilter } from "./operations/read";
 export { restoreOperation, voidOperation } from "./operations/void";
+export { undoActivity } from "./operations/undo";

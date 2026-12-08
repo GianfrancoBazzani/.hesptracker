@@ -1,8 +1,8 @@
 // The void and the restore of one operation (spec 7.4). A void is a soft delete: the row stays, thus
 // the sync does not write a voided order again. Each is one transaction with its activity item.
-import { inTransaction } from "@/db/client";
-import { getOperationRow, setOperationVoidedAt } from "@/db/queries/operation";
-import { addActivity } from "../activity";
+import { inTransaction, type Db } from "@/db/client";
+import { getOperationRow, setOperationVoidedAt, type OperationRow } from "@/db/queries/operation";
+import { addActivity, type OperationSnapshot } from "../activity";
 import type { Actor } from "../actor";
 import type { Deps } from "../deps";
 import { CoreError } from "../errors";
@@ -38,10 +38,7 @@ async function change(
     if (kind === "restore" && row.voidedAt === null)
       throw new CoreError("NOT_VOIDED", "The operation is not void, thus there is nothing to restore. Call list_operations to see it.");
 
-    const voidedAt = kind === "void" ? deps.now().toISOString() : null;
-    if (!(await setOperationVoidedAt(tx, actor.userId, operationId, voidedAt)))
-      throw new CoreError("INTERNAL", "The operation changed during the call. Call list_operations and try again.");
-    const operation = toSnapshot(toOperationView({ ...row, voidedAt }));
+    const operation = await setVoided(tx, deps, actor.userId, row, kind === "void");
     const activityId = await addActivity(
       tx,
       deps,
@@ -52,4 +49,20 @@ async function change(
     );
     return { activityId };
   });
+}
+
+// Voids (void true) or restores the operation of the user in the transaction of the caller, and
+// gives its snapshot for the activity item. The void and the restore of one operation and the undo
+// use it. The row must be in the other state: if it changed during the call, the error is INTERNAL.
+export async function setVoided(
+  tx: Db,
+  deps: Deps,
+  userId: string,
+  row: OperationRow,
+  voided: boolean,
+): Promise<OperationSnapshot> {
+  const voidedAt = voided ? deps.now().toISOString() : null;
+  if (!(await setOperationVoidedAt(tx, userId, row.id, voidedAt)))
+    throw new CoreError("INTERNAL", "The operation changed during the call. Call list_operations and try again.");
+  return toSnapshot(toOperationView({ ...row, voidedAt }));
 }

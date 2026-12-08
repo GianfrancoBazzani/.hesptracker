@@ -107,7 +107,7 @@ scripts/
 
 ## Commands
 
-Use Node.js 22 (`.nvmrc`) and pnpm (the version of the field `packageManager` of `package.json`, through `corepack enable`).
+Use Node.js 22.18 or later (`.nvmrc` holds `22`; `engines.node` is `>=22.18`, because `src/db/migrate.ts` needs `import.meta.main`) and pnpm (the version of the field `packageManager` of `package.json`, through `corepack enable`).
 
 | Command | What it does |
 | --- | --- |

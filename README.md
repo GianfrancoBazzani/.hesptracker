@@ -53,8 +53,10 @@ The code computes. It validates each field, finds possible duplicates, writes th
 1. The agent calls `get_context`: the current time, the time zone, the base currency, and the accounts.
 2. The agent calls `search_assets` if it does not know the asset.
 3. The agent calls `add_operations` with the operations and a request id.
-4. The core validates all the operations. If one has an error or a warning, it writes nothing and gives all the errors or warnings.
-5. Else the core writes the operations and one activity item, with the agent as the author, in one transaction.
+4. The core validates all the operations.
+   - If one operation has an error, the core writes nothing and gives all the errors.
+   - If one operation has a warning, the core writes nothing and gives all the warnings. The agent tells the user. If the user accepts, the agent calls `add_operations` again with the same operations, the same request id, and the option to accept the warnings (`acceptWarnings`).
+5. If there is no error and no warning, or if the call accepts the warnings, the core writes the operations and one activity item, with the agent as the author, in one transaction.
 6. The human sees the change in the dashboard. The human can review it or undo it. An undo is a new activity item.
 
 ### Stored and computed

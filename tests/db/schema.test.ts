@@ -127,7 +127,8 @@ describe("the schema of the tracker tables", () => {
   // R4 (a): an end-to-end check that the foreign keys are still enforced after a transaction. The
   // sqlite client of @libsql/client 0.18 gives the idle connection back to the next query, and its
   // connections have the foreign keys on by default. The PRAGMA of src/db/client.ts, before each
-  // operation, is defense in depth: this test fails if a later version of the client changes that.
+  // operation, keeps the foreign keys on even if a later version of the client changes that default.
+  // This test fails only if the connection of the query after a transaction has the foreign keys off.
   it("keeps the foreign keys on after a transaction", async () => {
     await inTransaction(db, (tx) => tx.select({ id: account.id }).from(account));
     expect(await errorOf(insertOperation(db, { ...row, accountId: "missing" }))).toMatch(/FOREIGN KEY/);

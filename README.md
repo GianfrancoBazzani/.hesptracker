@@ -6,6 +6,11 @@ Project for the Hespérides hackathon AI workshop (taller).
 
 _TODO: Describe the problem and the solution._
 
+## Reference apps
+
+- [rotki](https://github.com/rotki/rotki): open-source, self-hosted portfolio tracking, analytics, accounting and tax reporting tool that protects user privacy.
+- [Ghostfolio](https://github.com/ghostfolio/ghostfolio): open-source wealth management software to track stocks, ETFs and cryptocurrencies.
+
 ## Getting started
 
 ### Prerequisites

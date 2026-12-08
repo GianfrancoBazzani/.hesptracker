@@ -18,7 +18,7 @@ export function OverviewView({ portfolio, series, period, activity, display }: {
     <>
       <Hero label="Net asset value" value={empty ? null : t.marketValue} currency={portfolio.currency}
         dayChange={empty ? null : t.dayChange} dayChangePct={t.dayChangePct} series={series} period={period}
-        periodHref={(p) => `/?period=${p}`} display={display}
+        periodBase="/" display={display}
         note={t.incomplete ? "Some positions have no price. The total is incomplete." : undefined}
         stats={[
           { label: "Invested", value: money(t.invested) },

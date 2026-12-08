@@ -33,7 +33,7 @@ export function PositionPageView({ position: p, series, period, operations, hasM
       <Hero label={`${p.asset.symbol} · ${p.asset.name}`} value={p.marketValue} currency={currency}
         dayChange={p.dayChange} dayChangePct={p.dayChangePct} period={period} display={display} stats={stats}
         series={manual ? { ...series, points: [], summary: null } : series}
-        periodHref={(x) => `/positions/${p.asset.id}?period=${x}`}
+        periodBase={`/positions/${p.asset.id}`}
         note={p.historyIncomplete ? "The history of this position is incomplete. Record the missing purchase with your agent." : undefined}
         noteTone="accent" />
       <section aria-labelledby="operations" className="flex flex-col gap-2">

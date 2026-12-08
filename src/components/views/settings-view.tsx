@@ -31,7 +31,9 @@ export function SettingsView({ settings, mcpUrl, onSave, onSignOut, onDelete, ex
   const [deleting, setDeleting] = useState(false);
   const show = (ok: boolean, message: string) => setNotice((x) => ({ n: (x?.n ?? 0) + 1, ok, message }));
 
-  async function save(form: FormData) {
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
     applyTheme(form.get("theme") as "light" | "dark" | "system");
     const r = await onSave(form);
     if (r.ok) { setError(null); show(true, "The preferences are saved."); return; }
@@ -62,7 +64,7 @@ export function SettingsView({ settings, mcpUrl, onSave, onSignOut, onDelete, ex
       {exchanges}
       <section aria-labelledby="preferences" className="flex flex-col gap-4">
         <BlockHeading id="preferences" title="Preferences" />
-        <form action={save} className="flex flex-col gap-5">
+        <form onSubmit={save} className="flex flex-col gap-5">
           <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
             <Field label="Base currency" name="baseCurrency" defaultValue={settings.baseCurrency ?? ""} disabled={settings.baseCurrencyLocked}
               error={error?.field === "baseCurrency" ? error.message : undefined} />

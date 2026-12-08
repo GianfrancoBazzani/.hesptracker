@@ -11,10 +11,10 @@ const periods: { value: Period; label: string }[] = [
   { value: "1W", label: "1W" }, { value: "1M", label: "1M" }, { value: "YTD", label: "YTD" }, { value: "1Y", label: "1Y" }, { value: "ALL", label: "All" },
 ];
 
-// Hero (STYLE.md 13.1). With the pointer on the chart, it shows the value and the change of that point.
-export function Hero({ label, value, currency, dayChange, dayChangePct, series, period, periodHref, stats, note, noteTone = "muted", display }: {
+// Hero (STYLE.md 13.1). A period links to `${periodBase}?period=<period>`. With the pointer on the chart, it shows the value and the change of that point.
+export function Hero({ label, value, currency, dayChange, dayChangePct, series, period, periodBase, stats, note, noteTone = "muted", display }: {
   label: string; value: Amount | null; currency: string | null; dayChange: Amount | null; dayChangePct: Amount | null;
-  series: ValueSeries; period: Period; periodHref: (p: Period) => string; stats: { label: string; value: ReactNode }[];
+  series: ValueSeries; period: Period; periodBase: string; stats: { label: string; value: ReactNode }[];
   note?: string; noteTone?: "muted" | "accent"; display: Display;
 }) {
   const [index, setIndex] = useState<number | null>(null);
@@ -35,7 +35,7 @@ export function Hero({ label, value, currency, dayChange, dayChangePct, series, 
             <span className="text-ink-muted">{point ? "since the start" : "today"}</span>
           </p>
         </div>
-        <Segmented label="Period" numeric value={period} options={periods.map((p) => ({ ...p, href: periodHref(p.value) }))} />
+        <Segmented label="Period" numeric value={period} options={periods.map((p) => ({ ...p, href: `${periodBase}?period=${p.value}` }))} />
       </div>
       {note && <p className={`max-w-[68ch] ${noteTone === "accent" ? "text-accent-ink" : "text-ink-muted"}`}>{note}</p>}
       <Chart series={series} onPoint={setIndex} />

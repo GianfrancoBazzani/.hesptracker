@@ -19,7 +19,9 @@ type Failure = { n: number; message: string };
 function EditRow({ agent, onSave, onCancel }: { agent: AgentView; onSave: (p: Patch) => Promise<string | null>; onCancel: () => void }) {
   const [error, setError] = useState<{ callsign?: string; name?: string }>({});
   const [busy, setBusy] = useState(false);
-  async function submit(form: FormData) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
     setBusy(true);
     const message = await onSave({ callsign: String(form.get("callsign")), name: String(form.get("name")) });
     setBusy(false);
@@ -27,7 +29,7 @@ function EditRow({ agent, onSave, onCancel }: { agent: AgentView; onSave: (p: Pa
   }
   return (
     <li>
-      <form action={submit} className="flex flex-wrap items-end gap-3 px-3 py-2.5">
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-3 px-3 py-2.5">
         <Field label="Callsign" name="callsign" defaultValue={agent.callsign} error={error.callsign} className="w-32" autoFocus />
         <Field label="Name" name="name" defaultValue={agent.name} className="min-w-48 flex-1" />
         <Button type="submit" disabled={busy}>Save</Button>

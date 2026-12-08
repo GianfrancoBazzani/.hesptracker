@@ -2,6 +2,8 @@
 
 Rules for any AI agent (and person) working in this repository.
 
+- Read `STYLE.md` before you write or change UI code.
+
 ## Project
 
 Hespérides hackathon, Team 7. A small portfolio tracker for an individual investor, answering: _has my portfolio drifted from my target, and what should I move?_

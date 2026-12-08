@@ -77,7 +77,7 @@ src/
   db/queries/      one file for each table, and auth.ts for the tables of Better Auth; the core calls these functions
   db/migrations/   SQL that `pnpm db:generate` writes; do not edit it by hand
   providers/       price provider interface, Kraken implementation through CCXT, retry on a network error
-  mcp/             server.ts (one MCP server for each request, with the instructions of instructions.ts), run-tool.ts (parse, run, record the trace), tools/ (one file for each tool; each calls one core function)
+  mcp/             server.ts (one MCP server for each request, with the instructions of instructions.ts), run-tool.ts (parse; count the rate limit and record the call in one transaction (R32); run; complete the record), tools/ (one file for each tool; each calls one core function)
   app/             Next.js routes: Sign-in and Consent pages, api/auth, api/mcp, the OAuth metadata routes, api/jobs/prices (the price job, with the secret `CRON_SECRET`), globals.css
   lib/             env validation, Better Auth configuration (auth.ts) and its client for the pages (auth-client.ts), allowlist, the one Db of the application (db.ts), getDeps, logger, session, job-auth.ts (the check of the secret of a job route)
   proxy.ts         sends a page request with no session cookie to the Sign-in page

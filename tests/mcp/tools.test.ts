@@ -130,4 +130,20 @@ describe("the MCP tools", () => {
     deps.clock.set("2026-12-08T10:01:01Z");
     await checkRateLimit(deps, claims); // after 60 seconds: no error
   });
+
+  it("counts and records each call before it runs, thus parallel calls cannot pass the limit (R32, F3)", async () => {
+    const results = await Promise.all(Array.from({ length: 70 }, () => runTool(deps, agent, "get_context", {})));
+    expect(results.filter((r) => !r.isError)).toHaveLength(60);
+    const refused = results.filter((r) => r.isError);
+    expect(refused).toHaveLength(10);
+    for (const r of refused) expect(r.content[0].text).toMatch(/^RATE_LIMITED: /);
+    expect(await countToolCalls({ agentId: agent.agentId })).toBe(60); // a refused call is not recorded
+    expect(await countToolCalls({ agentId: agent.agentId, status: "OK" })).toBe(60); // each call that ran is completed
+    // Also a call with bad input or of an unknown tool counts, and is refused above the limit.
+    expect((await runTool(deps, agent, "add_operations", { requestId: 5 })).content[0].text).toMatch(/^RATE_LIMITED: /);
+    expect((await runTool(deps, agent, "nope", {})).content[0].text).toMatch(/^RATE_LIMITED: /);
+    expect((await runTool(deps, otherAgent, "get_context", {})).isError).toBeUndefined(); // the limit is for each agent
+    deps.clock.set("2026-12-08T10:01:01Z");
+    expect((await runTool(deps, agent, "get_context", {})).isError).toBeUndefined(); // after 60 seconds
+  });
 });

@@ -14,6 +14,19 @@ export async function insertToolCall(db: Db, userId: string, row: NewToolCallRow
   await db.insert(toolCall).values({ ...row, userId });
 }
 
+// The end of a call that was recorded when it started: its status, its duration, and its item.
+export async function completeToolCall(
+  db: Db,
+  userId: string,
+  id: string,
+  end: Pick<ToolCallRecord, "status" | "durationMs" | "activityId">,
+): Promise<void> {
+  await db
+    .update(toolCall)
+    .set(end)
+    .where(and(eq(toolCall.userId, userId), eq(toolCall.id, id)));
+}
+
 // The calls of the user that the item recorded, in the sequence of their time, then of their rowid.
 export async function listToolCallsOfActivity(db: Db, userId: string, activityId: string): Promise<ToolCallRow[]> {
   return db

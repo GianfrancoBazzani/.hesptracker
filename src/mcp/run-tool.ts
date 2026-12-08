@@ -1,4 +1,5 @@
-import { CoreError, recordToolCall, type AgentActor, type Deps } from "@/core";
+import { CoreError, type AgentActor, type Deps } from "@/core";
+import { completeToolCallRecord, startToolCall } from "@/core/trace";
 import { tools } from "./tools";
 
 // The result of a tool call, as the MCP SDK sends it. The structured result is a JSON object.
@@ -8,15 +9,18 @@ export type ToolCallResult = {
   isError?: true;
 };
 
-// One tool call of an agent: parse the input, run the tool, record the call (spec 7.5), give the
-// result. The record holds the parsed input only, thus a field that the tool does not know is
-// not stored. A call that fails is also recorded, with the status ERROR.
+// One tool call of an agent: parse the input, record the call, run the tool, complete the record,
+// give the result (spec 7.5). The record holds the parsed input only, thus a field that the tool
+// does not know is not stored. A call that fails is also recorded, with the status ERROR.
+// The record is made before the tool runs, in one transaction with the count of the rate limit
+// (R32): above the limit the call gives RATE_LIMITED, records nothing, and does not run.
 export async function runTool(deps: Deps, actor: AgentActor, name: string, args: unknown): Promise<ToolCallResult> {
   const started = performance.now();
   const tool = tools.find((t) => t.name === name);
   if (!tool) {
     // The input of an unknown tool has no schema, thus no part of it is stored.
-    await record(deps, actor, { toolName: name, args: null, status: "ERROR", started });
+    const recorded = await start(deps, actor, { toolName: name, args: null, started });
+    if ("refused" in recorded) return recorded.refused;
     return textResult(`INVALID_FIELD: No tool has the name ${name}. The tools are: ${tools.map((t) => t.name).join(", ")}.`, true);
   }
 
@@ -24,12 +28,17 @@ export async function runTool(deps: Deps, actor: AgentActor, name: string, args:
   if (!parsed.success) {
     // Only the paths of the issues: a value of an incorrect field is not stored.
     const invalidFields = [...new Set(parsed.error.issues.map((issue) => issue.path.map(String).join(".") || "(input)"))];
-    await record(deps, actor, { toolName: name, args: { invalidFields }, status: "ERROR", started });
+    const recorded = await start(deps, actor, { toolName: name, args: { invalidFields }, started });
+    if ("refused" in recorded) return recorded.refused;
     return textResult(
       `INVALID_FIELD: These fields are absent or have an incorrect type: ${invalidFields.join(", ")}. Give each field as the input schema of ${name} says: each amount and each time is a string.`,
       true,
     );
   }
+
+  // The row of a call that runs has the status ERROR until its end is recorded.
+  const recorded = await start(deps, actor, { toolName: name, args: parsed.data, started });
+  if ("refused" in recorded) return recorded.refused;
 
   let result: ToolCallResult;
   let activityId: string | undefined;
@@ -44,7 +53,16 @@ export async function runTool(deps: Deps, actor: AgentActor, name: string, args:
   } catch (error) {
     result = toolErrorResult(deps, name, error);
   }
-  await record(deps, actor, { toolName: name, args: parsed.data, status: result.isError ? "ERROR" : "OK", started, activityId });
+  try {
+    await completeToolCallRecord(deps, actor, recorded.id, {
+      status: result.isError ? "ERROR" : "OK",
+      durationMs: performance.now() - started,
+      activityId,
+    });
+  } catch (error) {
+    // A failure to complete the record is logged and does not hide the result of the tool.
+    deps.log.error("The end of the tool call could not be recorded.", { tool: name, error });
+  }
   return result;
 }
 
@@ -60,21 +78,23 @@ function textResult(text: string, isError: true): ToolCallResult {
   return { content: [{ type: "text", text }], isError };
 }
 
-// The record of the call. A failure to record is logged and does not hide the result of the tool.
-async function record(
+// Records the start of the call, with the check of the rate limit. Gives the id of the record, or
+// the result that refuses the call: RATE_LIMITED above the limit, or INTERNAL if the record fails
+// (with no record the limit cannot hold, thus the tool does not run).
+async function start(
   deps: Deps,
   actor: AgentActor,
-  call: { toolName: string; args: unknown; status: "OK" | "ERROR"; started: number; activityId?: string },
-): Promise<void> {
+  call: { toolName: string; args: unknown; started: number },
+): Promise<{ id: string } | { refused: ToolCallResult }> {
   try {
-    await recordToolCall(deps, actor, {
+    const id = await startToolCall(deps, actor, {
       toolName: call.toolName,
       args: call.args,
-      status: call.status,
+      status: "ERROR",
       durationMs: performance.now() - call.started,
-      activityId: call.activityId,
     });
+    return { id };
   } catch (error) {
-    deps.log.error("The tool call could not be recorded.", { tool: call.toolName, error });
+    return { refused: toolErrorResult(deps, call.toolName, error) };
   }
 }

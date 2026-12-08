@@ -10,7 +10,8 @@ import { getDeps } from "@/lib/deps";
 import { buildServer, type Claims } from "@/mcp/server";
 
 // The MCP server. Each request gets a new server for the user and the client of its token.
-// The response mode is the default ("auto"): a tool sends no notification, thus each answer is one JSON body.
+// The response mode is the default ("auto"): a request of the 2026-07-28 protocol gets one JSON body,
+// because a tool sends no notification; a legacy request can get one SSE event (the tests read both).
 const mcpHandler = createMcpHandler(({ authInfo }) => {
   const userId = authInfo?.extra?.userId;
   const requestId = authInfo?.extra?.requestId;
@@ -28,6 +29,9 @@ const handle = requireMcpAuth(
     if (typeof claims.sub !== "string" || typeof claims.azp !== "string") {
       return new Response(null, { status: 401 });
     }
+    // MCP has no JSON-RPC batch. A batch would run many tool calls after one check of the route (R32).
+    if (await isBatch(request))
+      return jsonRpcError(400, "INVALID_REQUEST: A JSON-RPC batch is not accepted. Send one message in each request.", {}, -32600);
     // One request id for the log lines of this HTTP request.
     const requestId = randomUUID();
     const refused = await guard(request, getDeps(requestId), { userId: claims.sub, clientId: claims.azp });
@@ -48,7 +52,10 @@ const handle = requireMcpAuth(
 // - A JWT stays valid until it expires, also after the human removes the agent (spec 7.2). A
 //   removed agent gets the same 401 challenge as an invalid token (RFC 6750 `invalid_token`), so
 //   that its client asks the user for a new consent.
-// - An agent above the rate limit gets a 429 status with Retry-After (spec 15).
+// - An agent above the rate limit gets a 429 status with Retry-After (spec 15). This is the fast
+//   check of each request. The exact count is in runTool, which counts and records each call in one
+//   transaction before the tool runs (R32): a call that passed this check while other calls ran
+//   can still give the tool error RATE_LIMITED.
 async function guard(request: Request, deps: Deps, claims: Claims): Promise<Response | null> {
   try {
     await checkAgentAccess(deps, claims);
@@ -70,9 +77,21 @@ async function guard(request: Request, deps: Deps, claims: Claims): Promise<Resp
   }
 }
 
+// True if the body of a POST is a JSON array. The check reads a copy: the MCP handler reads the body.
+// A body that is not JSON is not a batch; the MCP handler gives its parse error.
+async function isBatch(request: Request): Promise<boolean> {
+  if (request.method !== "POST") return false;
+  try {
+    return Array.isArray(await request.clone().json());
+  } catch {
+    return false;
+  }
+}
+
 // A JSON-RPC error body with no request id, as the MCP transport gives for a refused request.
-function jsonRpcError(status: number, message: string, headers: Record<string, string>): Response {
-  return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message }, id: null }), {
+// -32000 is a server error; -32600 is an invalid request.
+function jsonRpcError(status: number, message: string, headers: Record<string, string>, code = -32000): Response {
+  return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code, message }, id: null }), {
     status,
     headers: { ...headers, "Content-Type": "application/json" },
   });

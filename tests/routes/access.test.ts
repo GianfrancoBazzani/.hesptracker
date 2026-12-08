@@ -35,13 +35,19 @@ describe("POST /api/mcp", () => {
 
   // A tools/call request of the MCP client, with the token of the agent's client.
   async function callTool(claims: { sub: string; azp: string }, name: string, args: unknown = {}) {
+    return post(claims, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
+  }
+
+  // A POST of the MCP client with the given JSON-RPC body. The mock reads the claims when the
+  // request starts, thus parallel calls with the same claims are correct.
+  async function post(claims: { sub: string; azp: string }, body: unknown) {
     verified.claims = claims;
     try {
       return await POST(
         new Request("http://localhost/api/mcp", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
-          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+          body: JSON.stringify(body),
         }),
       );
     } finally {
@@ -113,6 +119,39 @@ describe("POST /api/mcp", () => {
     expect(res.headers.get("retry-after")).toBe("60");
     expect(await res.json()).toMatchObject({ error: { message: expect.stringMatching(/^RATE_LIMITED: /) } });
     expect((await callTool({ sub: userId, azp: await clientIdOf(userId, other.agentId) }, "get_context")).status).toBe(200);
+  });
+
+  // One POST with a JSON-RPC batch could run up to 100 tool calls after one check of the limit.
+  // MCP has no batch: the route refuses an array body before the MCP handler (R32).
+  it("refuses a JSON-RPC batch, and runs none of its calls (R32, F3)", async () => {
+    const { userId } = await makeUser(deps);
+    const agent = await makeAgent(deps, userId);
+    const batch = [1, 2, 3].map((id) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "get_context", arguments: {} } }));
+    const res = await post({ sub: userId, azp: await clientIdOf(userId, agent.agentId) }, batch);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ jsonrpc: "2.0", error: { code: -32600 }, id: null });
+    expect(await rawQuery(deps.db, "SELECT COUNT(*) AS n FROM tool_call WHERE user_id = ?", [userId])).toEqual([{ n: 0 }]);
+  });
+
+  // Parallel requests all pass the check of the route before a call is recorded. runTool counts
+  // the window and records the call in one transaction before the tool runs (R32): at most 60 run.
+  it("runs at most 60 tool calls of parallel requests of one agent in 60 seconds (R32, F3)", async () => {
+    const { userId } = await makeUser(deps);
+    const agent = await makeAgent(deps, userId);
+    const claims = { sub: userId, azp: await clientIdOf(userId, agent.agentId) };
+    const responses = await Promise.all(Array.from({ length: 70 }, () => callTool(claims, "get_context")));
+    const outcomes = await Promise.all(
+      responses.map(async (res) => {
+        if (res.status === 429) return "429";
+        expect(res.status).toBe(200);
+        const body = (await rpcBody(res)) as { result: { isError?: boolean; content: { text: string }[] } };
+        if (!body.result.isError) return "OK";
+        expect(body.result.content[0].text).toMatch(/^RATE_LIMITED: /);
+        return "RATE_LIMITED";
+      }),
+    );
+    expect(outcomes.filter((o) => o === "OK")).toHaveLength(60);
+    expect(await rawQuery(deps.db, "SELECT COUNT(*) AS n FROM tool_call WHERE user_id = ?", [userId])).toEqual([{ n: 60 }]);
   });
 });
 

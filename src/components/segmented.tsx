@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 // Segmented control (STYLE.md 11.3). Options with `href` are links. With `name`, it is a form field of radio inputs.
 type Option = { value: string; label: string; href?: string };
 
@@ -18,10 +20,10 @@ export function Segmented({ label, options, value, name, numeric = false }: {
             {o.label}
           </label>
         ) : (
-          <a key={o.value} href={o.href} aria-current={o.value === value ? "page" : undefined}
+          <Link key={o.value} href={o.href ?? "#"} aria-current={o.value === value ? "page" : undefined}
             className={`${type} ${option} ${o.value === value ? active : inactive}`}>
             {o.label}
-          </a>
+          </Link>
         ),
       )}
     </div>

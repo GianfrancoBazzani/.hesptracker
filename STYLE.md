@@ -729,7 +729,7 @@ Rules:
 
 ### 12.4 Provenance mark
 
-A value or a row that an agent changed and the human has not reviewed has a `◆` in `agent` at 11px, 8px after the symbol. Tooltip: `IMP imported a dividend of 1,214.36 at 13:41. Not reviewed yet.` The mark goes away when the human opens the item. Market prices never get it.
+A value or a row that an agent changed and the human has not reviewed has a `◆` in `agent` at 11px, 8px after the symbol. Tooltip: `IMP imported a dividend of 1,214.36 at 13:41. Not reviewed yet.` In the first version, the tooltip and the accessible name are `Changed by an agent. Not reviewed yet.`, because a position does not know which item changed it. The mark goes away when the human opens the item. Market prices never get it.
 
 ### 12.5 Agent detail, autonomy, and pause
 

@@ -1,4 +1,6 @@
 // Sample data for the tests of the views. It is not real portfolio data.
+import type { ActivityView, OperationSnapshot, Portfolio, PositionView, ValueSeries } from "@/core";
+import type { Display } from "@/components/display";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -13,3 +15,82 @@ export function renderView(el: ReactElement): { html: string; sections: number; 
 
 export const noop = () => {};
 export const noopAction = async () => ({ ok: true as const, data: undefined });
+
+export const NOW = "2026-12-08T14:02:00.000Z";
+export const sampleDisplay: Display = { now: NOW, timeZone: "Europe/Madrid", locale: "en-US" };
+const minutesAgo = (m: number) => new Date(Date.parse(NOW) - m * 60_000).toISOString();
+
+export function positionOf(symbol: string, partial: Partial<PositionView> = {}): PositionView {
+  return {
+    asset: { id: `asset-${symbol}`, source: "KRAKEN", symbol, name: `${symbol} sample`, assetClass: "CRYPTO" },
+    quantity: "2", averageCost: "100", invested: "200", price: "150", priceAt: minutesAgo(1), priceStale: false,
+    marketValue: "300", weight: "10", dayChange: "4", dayChangePct: "1.35", unrealized: "100", realized: "0",
+    historyIncomplete: false, unreviewed: false, byAccount: [{ accountId: "acc-1", accountName: "Main", quantity: "2" }],
+    ...partial,
+  };
+}
+
+const totals = (marketValue: string, incomplete = false): Portfolio["totals"] => ({
+  marketValue, invested: "1000000", unrealized: "284330.12", realized: "1520.5", dayChange: "10712.4", dayChangePct: "0.84", incomplete,
+});
+
+export const samplePortfolio: Portfolio = {
+  currency: "EUR", asOf: NOW,
+  positions: [
+    positionOf("BTC", { marketValue: "1000000", weight: "77.86", unreviewed: true }),
+    positionOf("ETH", { marketValue: "284330.12", weight: "22.14", dayChangePct: "-0.42" }),
+  ],
+  totals: totals("1284330.12"),
+};
+
+export function samplePortfolioOf(n: number): Portfolio {
+  return { ...samplePortfolio, positions: Array.from({ length: n }, (_, i) => positionOf(`S${i + 1}`)) };
+}
+
+export const samplePortfolioNoPrice: Portfolio = {
+  currency: "EUR", asOf: NOW,
+  positions: [
+    positionOf("BTC", { priceAt: minutesAgo(4), priceStale: true, unreviewed: true }),
+    positionOf("HOUSE", {
+      asset: { id: "asset-HOUSE", source: "MANUAL", symbol: "HOUSE", name: "A sample manual asset", assetClass: "OTHER" },
+      price: null, priceAt: null, marketValue: null, weight: null, dayChange: null, dayChangePct: null, unrealized: null,
+    }),
+  ],
+  totals: totals("300", true),
+};
+
+export const emptyPortfolio: Portfolio = {
+  currency: null, asOf: NOW, positions: [],
+  totals: { marketValue: "0", invested: "0", unrealized: "0", realized: "0", dayChange: "0", dayChangePct: null, incomplete: false },
+};
+
+export const sampleSeries: ValueSeries = {
+  currency: "EUR", incomplete: false,
+  points: [
+    { date: "2026-11-08", value: "1200000", change: "0", changePct: "0" },
+    { date: "2026-11-20", value: "1250000", change: "50000", changePct: "4.17" },
+    { date: "2026-12-01", value: "1180000", change: "-20000", changePct: "-1.67" },
+    { date: "2026-12-08", value: "1284330.12", change: "84330.12", changePct: "7.03" },
+  ],
+  summary: { start: "1200000", end: "1284330.12", change: "84330.12", changePct: "7.03", high: "1284330.12", low: "1180000" },
+};
+
+export const emptySeries: ValueSeries = { currency: null, incomplete: false, points: [], summary: null };
+
+const snapshot = (partial: Partial<OperationSnapshot> = {}): OperationSnapshot => ({
+  id: "op-1", type: "BUY", symbol: "BTC", assetClass: "CRYPTO", quantity: "0.5", unitPrice: "40000", fee: "0",
+  amount: "20000", currency: "EUR", accountName: "Main", executedAt: minutesAgo(30), ...partial,
+});
+const change = (ops: OperationSnapshot[]) => ({ activated: ops.map((o) => o.id), voided: [], operations: ops });
+const base = (id: string, m: number) => ({ id, status: "DONE" as const, reviewedAt: null, createdAt: minutesAgo(m) });
+
+// One item of each type of plan 1, the most recent first.
+export const sampleActivity: ActivityView[] = [
+  { ...base("act-1", 2), actor: "AGENT", agentCallsign: "CLA", type: "OPERATIONS_ADDED", data: change([snapshot()]) },
+  { ...base("act-2", 10), actor: "HUMAN", agentCallsign: null, type: "ACCOUNT_CREATED", data: { accountName: "Main", platformName: "Kraken" } },
+  { ...base("act-3", 60), actor: "AGENT", agentCallsign: "CLA", type: "OPERATION_VOIDED", data: { activated: [], voided: ["op-2"], operations: [snapshot({ id: "op-2", type: "SELL" })] } },
+  { ...base("act-4", 120), actor: "HUMAN", agentCallsign: null, type: "UNDO", data: { ...change([snapshot({ id: "op-3" })]), undoes: "act-9" } },
+  { ...base("act-5", 200), actor: "HUMAN", agentCallsign: null, type: "OPERATION_RESTORED", data: change([snapshot({ id: "op-4" })]) },
+  { ...base("act-6", 3000), actor: "AGENT", agentCallsign: "CLA", type: "AGENT_ADDED", data: { callsign: "CLA", name: "Claude" } },
+  { ...base("act-7", 20000), actor: "HUMAN", agentCallsign: null, status: "FAILED", type: "AGENT_REMOVED", data: { callsign: "OLD", name: "Old" } },
+];

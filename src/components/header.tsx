@@ -2,15 +2,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "./button";
-import { openPalette } from "./command-palette";
+import { openPalette, pages } from "./command-palette";
 import { ThemeSwitch } from "./theme-switch";
-
-export const pages = [
-  { href: "/", label: "Overview" },
-  { href: "/activity", label: "Activity" },
-  { href: "/agents", label: "Agents" },
-  { href: "/settings", label: "Settings" },
-];
 
 function current(pathname: string, href: string) {
   return href === "/" ? pathname === "/" || pathname.startsWith("/holdings") || pathname.startsWith("/positions") : pathname.startsWith(href);

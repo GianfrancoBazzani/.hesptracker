@@ -2,13 +2,21 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { signOutAction } from "@/app/actions/account";
-import { pages } from "./header";
+import { attempt, REQUEST_FAILED } from "./display";
+import { Notice } from "./notice";
 import { applyTheme } from "./theme-switch";
+
+export const pages = [
+  { href: "/", label: "Overview" },
+  { href: "/activity", label: "Activity" },
+  { href: "/agents", label: "Agents" },
+  { href: "/settings", label: "Settings" },
+];
 
 const OPEN = "palette:open";
 export const openPalette = () => window.dispatchEvent(new Event(OPEN));
 
-type Item = { group: "Symbols" | "Pages" | "Commands"; label: string; hint?: string; run: () => void };
+type Item = { key: string; group: "Symbols" | "Pages" | "Commands"; label: string; hint?: string; run: () => void };
 
 function toggleTheme() {
   applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
@@ -36,13 +44,15 @@ export function CommandPalette({ symbols }: { symbols: { assetId: string; symbol
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const [failures, setFailures] = useState(0);
 
   const items = useMemo<Item[]>(() => {
     const all: Item[] = [
-      ...symbols.map((s) => ({ group: "Symbols" as const, label: s.symbol, hint: s.name, run: () => router.push(`/positions/${s.assetId}`) })),
-      ...[...pages, { href: "/holdings", label: "Holdings" }].map((p) => ({ group: "Pages" as const, label: p.label, run: () => router.push(p.href) })),
-      { group: "Commands", label: "Switch theme", hint: "⇧⌘L", run: toggleTheme },
-      { group: "Commands", label: "Log out", run: () => signOutAction() },
+      // Two assets can have the same symbol (a MANUAL one and a catalogue one), thus the key is the asset id.
+      ...symbols.map((s) => ({ key: s.assetId, group: "Symbols" as const, label: s.symbol, hint: s.name, run: () => router.push(`/positions/${s.assetId}`) })),
+      ...[...pages, { href: "/holdings", label: "Holdings" }].map((p) => ({ key: p.href, group: "Pages" as const, label: p.label, run: () => router.push(p.href) })),
+      { key: "theme", group: "Commands", label: "Switch theme", hint: "⇧⌘L", run: toggleTheme },
+      { key: "logout", group: "Commands", label: "Log out", run: () => attempt(signOutAction).then((r) => { if (r && !r.ok) setFailures((n) => n + 1); }) },
     ];
     const q = query.trim().toLowerCase();
     return q ? all.filter((i) => `${i.label} ${i.hint ?? ""}`.toLowerCase().includes(q)) : all;
@@ -66,7 +76,8 @@ export function CommandPalette({ symbols }: { symbols: { assetId: string; symbol
 
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
 
-  if (!open) return null;
+  const notice = failures > 0 && <Notice key={failures} tone="down" pill="✕ Failed">{REQUEST_FAILED}</Notice>;
+  if (!open) return notice;
 
   function choose(item: Item | undefined) {
     if (!item) return;
@@ -83,6 +94,8 @@ export function CommandPalette({ symbols }: { symbols: { assetId: string; symbol
 
   const groups = (["Symbols", "Pages", "Commands"] as const).filter((g) => items.some((i) => i.group === g));
   return (
+    <>
+    {notice}
     <div className="fixed inset-0" onClick={() => setOpen(false)}>
       <div role="dialog" aria-modal="true" aria-label="Command palette" onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}
         className="mx-auto mt-[15vh] flex w-[min(640px,100vw-32px)] flex-col gap-2 rounded-xl border border-line-strong bg-raised p-2">
@@ -95,7 +108,7 @@ export function CommandPalette({ symbols }: { symbols: { assetId: string; symbol
             <div key={g} role="group" aria-label={g} className="flex flex-col">
               <span className="type-caption px-3 py-1 text-ink-muted">{g}</span>
               {items.map((item, i) => item.group === g && (
-                <div key={`${g}-${item.label}`} id={`palette-${i}`} role="option" aria-selected={i === active}
+                <div key={`${g}-${item.key}`} id={`palette-${i}`} role="option" aria-selected={i === active}
                   onMouseMove={() => setActive(i)} onClick={() => choose(item)}
                   className={`flex h-10 cursor-pointer items-center gap-3 rounded-md px-3 ${i === active ? "bg-selection" : ""}`}>
                   <span className={g === "Symbols" ? "type-num-strong text-ink" : "text-ink"}>{item.label}</span>
@@ -108,5 +121,6 @@ export function CommandPalette({ symbols }: { symbols: { assetId: string; symbol
         </div>
       </div>
     </div>
+    </>
   );
 }

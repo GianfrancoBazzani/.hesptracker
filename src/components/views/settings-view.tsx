@@ -4,7 +4,7 @@ import type { Settings } from "@/core";
 import { BlockHeading } from "../block-heading";
 import { Button } from "../button";
 import { Dialog } from "../dialog";
-import type { ActionResult, Display } from "../display";
+import { attempt, type ActionResult, type Display } from "../display";
 import { Field } from "../field";
 import { Notice } from "../notice";
 import { Segmented } from "../segmented";
@@ -35,15 +35,29 @@ export function SettingsView({ settings, mcpUrl, onSave, onSignOut, onDelete, ex
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     applyTheme(form.get("theme") as "light" | "dark" | "system");
-    const r = await onSave(form);
+    const r = await attempt(() => onSave(form));
     if (r.ok) { setError(null); show(true, "The preferences are saved."); return; }
     setError({ field: r.code === "BASE_CURRENCY_LOCKED" || r.code === "CURRENCY_MISMATCH" ? "baseCurrency" : "form", message: r.message });
   }
 
   async function remove() {
-    const r = await onDelete();
+    const r = await attempt(onDelete);
     setDeleting(false);
     if (r && !r.ok) show(false, r.message);
+  }
+
+  async function signOut() {
+    const r = await attempt(onSignOut);
+    if (r && !r.ok) show(false, r.message);
+  }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(mcpUrl);
+      show(true, "The URL is copied.");
+    } catch {
+      show(false, "The URL could not be copied. Select it and copy it by hand.");
+    }
   }
 
   const command = `claude mcp add --transport http hesptracker ${mcpUrl}`;
@@ -53,7 +67,7 @@ export function SettingsView({ settings, mcpUrl, onSave, onSignOut, onDelete, ex
         <BlockHeading id="connect-title" title="Connect an agent" />
         <div className="flex flex-wrap items-end gap-3">
           <Field label="URL of the MCP server" name="mcpUrl" value={mcpUrl} readOnly className="min-w-72 flex-1" onFocus={(e) => e.currentTarget.select()} />
-          <Button onClick={() => navigator.clipboard.writeText(mcpUrl).then(() => show(true, "The URL is copied."))}>Copy</Button>
+          <Button onClick={copy}>Copy</Button>
         </div>
         <div className="flex max-w-[68ch] flex-col gap-2 text-ink-muted">
           <p>Claude Code: run this command, then log in when the agent asks.</p>
@@ -71,7 +85,7 @@ export function SettingsView({ settings, mcpUrl, onSave, onSignOut, onDelete, ex
             <Field label="Time zone" name="timeZone" defaultValue={settings.timeZone ?? ""} />
             <Field label="Locale" name="locale" defaultValue={settings.locale} />
           </div>
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col items-start gap-1">
             <span className="type-small text-ink-muted">Theme</span>
             <Segmented key={theme} label="Theme" name="theme" value={theme}
               options={[{ value: "light", label: "Light" }, { value: "dark", label: "Dark" }, { value: "system", label: "System" }]} />
@@ -83,7 +97,7 @@ export function SettingsView({ settings, mcpUrl, onSave, onSignOut, onDelete, ex
       <section aria-labelledby="account" className="flex flex-col gap-4">
         <BlockHeading id="account" title="Account" />
         <div className="flex gap-3">
-          <Button variant="text" onClick={() => onSignOut()}>Log out</Button>
+          <Button variant="text" onClick={signOut}>Log out</Button>
           <Button destructive onClick={() => setDeleting(true)}>Delete account</Button>
         </div>
       </section>

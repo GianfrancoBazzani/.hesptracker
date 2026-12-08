@@ -6,7 +6,7 @@ import { ActorMark } from "../actor-mark";
 import { BlockHeading } from "../block-heading";
 import { Button } from "../button";
 import { Dialog } from "../dialog";
-import type { ActionResult, Display } from "../display";
+import { attempt, type ActionResult, type Display } from "../display";
 import { EmptyState } from "../empty-state";
 import { Field } from "../field";
 import { List, Row } from "../list";
@@ -52,7 +52,7 @@ export function AgentsView({ agents, onUpdate, onRemove, display }: {
 
   // An error of the callsign shows under its field; another error shows in a notice.
   async function save(agentId: string, patch: Patch): Promise<string | null> {
-    const r = await onUpdate(agentId, patch);
+    const r = await attempt(() => onUpdate(agentId, patch));
     if (r.ok) { setEditing(null); return null; }
     if (r.code === "CALLSIGN_INVALID" || r.code === "CALLSIGN_TAKEN") return r.message;
     fail(r.message);
@@ -61,7 +61,7 @@ export function AgentsView({ agents, onUpdate, onRemove, display }: {
 
   async function remove() {
     if (!removing) return;
-    const r = await onRemove(removing.id);
+    const r = await attempt(() => onRemove(removing.id));
     setRemoving(null);
     if (!r.ok) fail(r.message);
   }

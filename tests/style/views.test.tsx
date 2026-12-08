@@ -39,6 +39,13 @@ test("Overview and Holdings", () => {
   expect(np.html).toContain("Changed by an agent. Not reviewed yet.");
 });
 
+test("Activity page: each Older link keeps the page of the other list", () => {
+  const a = renderView(<ActivityPageView filter="ALL" items={sampleActivity} nextCursor="a2" cursor="a1" opsCursor="o1"
+    operations={sampleOperations} nextOperationsCursor="o2" display={sampleDisplay} />);
+  expect(a.html).toContain("cursor=a2&amp;opsCursor=o1");
+  expect(a.html).toContain("cursor=a1&amp;opsCursor=o2#ledger");
+});
+
 test("Activity page: the filter, the list, and the ledger with notes as plain text", () => {
   const note = "<script>alert(1)</script> **bold**";
   const a = renderView(<ActivityPageView filter="ALL" items={sampleActivity} nextCursor={null}

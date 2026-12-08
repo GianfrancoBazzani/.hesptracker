@@ -5,13 +5,15 @@ import { Num, toNum } from "./num";
 
 const W = 1000, H = 100;
 
-function label(date: string) {
-  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(`${date}T00:00:00Z`));
+function label(date: string, locale: string) {
+  return new Intl.DateTimeFormat(locale, { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(`${date}T00:00:00Z`));
 }
 
 // Main chart (STYLE.md 14.1). The exception of spec 6.3: the line changes each value to a number for its
 // coordinates. No number of this geometry shows as text; the values that show come from the core.
-export function Chart({ series, onPoint }: { series: ValueSeries; onPoint?: (index: number | null) => void }) {
+export function Chart({ series, label: name, locale, onPoint }: {
+  series: ValueSeries; label: string; locale: string; onPoint?: (index: number | null) => void;
+}) {
   const [active, setActive] = useState<number | null>(null);
   const points = series.points;
   const values = points.map((p) => Number(p.value));
@@ -20,7 +22,8 @@ export function Chart({ series, onPoint }: { series: ValueSeries; onPoint?: (ind
   const y = (v: number) => (max === min ? H / 2 : H - ((v - min) / (max - min)) * H * 0.9 - H * 0.05);
   const line = values.map((v, i) => `${i ? "L" : "M"}${x(i)},${y(v)}`).join(" ");
   const area = `${line} L${x(points.length - 1)},${H} L${x(0)},${H} Z`;
-  const labels = points.length ? [0, 0.25, 0.5, 0.75, 1].map((f) => points[Math.round(f * (points.length - 1))].date) : [];
+  // Up to five labels, each under its point. With fewer than five points, two fractions can round to the same point.
+  const labels = [...new Set([0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * (points.length - 1))))].filter((i) => points[i]);
 
   function pick(i: number | null) {
     setActive(i);
@@ -46,7 +49,7 @@ export function Chart({ series, onPoint }: { series: ValueSeries; onPoint?: (ind
   return (
     <figure className="flex flex-col gap-2">
       <div tabIndex={points.length ? 0 : -1} onPointerMove={onPointerMove} onPointerLeave={() => pick(null)} onBlur={() => pick(null)} onKeyDown={onKeyDown}
-        aria-describedby="chart-summary" className="relative h-[220px] max-sm:h-[160px]">
+        role="img" aria-label={name} aria-describedby="chart-summary" className="relative h-[220px] max-sm:h-[160px]">
         {points.length > 0 && (
           <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true" className="h-full w-full">
             <path d={area} className="fill-ink/5" />
@@ -61,14 +64,18 @@ export function Chart({ series, onPoint }: { series: ValueSeries; onPoint?: (ind
           </>
         )}
       </div>
-      <div aria-hidden="true" className="type-num-sm flex min-h-4 justify-between border-t border-line pt-2 text-ink-muted">
-        {labels.map((d, i) => <span key={i}>{label(d)}</span>)}
+      <div aria-hidden="true" className="type-num-sm relative h-6 border-t border-line text-ink-muted">
+        {labels.map((i) => {
+          // The first label starts at its point and the last ends at it, so that no label goes past the chart.
+          const align = points.length === 1 ? "-translate-x-1/2" : i === 0 ? "" : i === points.length - 1 ? "-translate-x-full" : "-translate-x-1/2";
+          return <span key={i} className={`absolute top-2 whitespace-nowrap ${align}`} style={{ left: `${(x(i) / W) * 100}%` }}>{label(points[i].date, locale)}</span>;
+        })}
       </div>
       <figcaption id="chart-summary" className="sr-only">
         {s ? (
-          <>Start <Num value={toNum(s.start)} kind="money" />, end <Num value={toNum(s.end)} kind="money" />,
-            change <Num value={toNum(s.change)} kind="money" change />, high <Num value={toNum(s.high)} kind="money" />,
-            low <Num value={toNum(s.low)} kind="money" /></>
+          <>Start <Num value={toNum(s.start)} kind="money" locale={locale} />, end <Num value={toNum(s.end)} kind="money" locale={locale} />,
+            change <Num value={toNum(s.change)} kind="money" change locale={locale} />, high <Num value={toNum(s.high)} kind="money" locale={locale} />,
+            low <Num value={toNum(s.low)} kind="money" locale={locale} /></>
         ) : "No data for this period"}
       </figcaption>
     </figure>

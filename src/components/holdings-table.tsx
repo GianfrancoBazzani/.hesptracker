@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { PositionView } from "@/core";
 import type { Display } from "./display";
 import { Num, toNum } from "./num";
-import { relTime } from "./rel-time";
+import { fullTime, relTime } from "./rel-time";
 
 const MARK = "Changed by an agent. Not reviewed yet.";
 const cell = "px-2 py-2.5 transition-colors duration-100 group-hover:bg-bg-subtle first:rounded-l-md first:pl-3 last:rounded-r-md last:pr-3";
@@ -35,7 +35,7 @@ export function HoldingsTable({ positions, max, currency, display }: {
             </td>
             <td className={`${cell} type-num text-right`}>
               {p.priceStale && p.priceAt ? (
-                <span className="text-ink-muted" title={`Price of ${relTime(p.priceAt, display)} ago`}>
+                <span className="text-ink-muted" title={`Price at ${fullTime(p.priceAt, display)}`}>
                   <Num value={toNum(p.marketValue)} kind="money" locale={display.locale} /> · {relTime(p.priceAt, display)}
                 </span>
               ) : (

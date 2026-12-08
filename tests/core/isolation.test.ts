@@ -271,8 +271,14 @@ describe("the isolation of the users", () => {
       status: "written",
     });
     expect((await snapshotOfUser(deps, A.userId)).exchange_connection).toHaveLength(1);
+    // An OAuth client of user A and its resource link: the link has no user column, thus snapshotOfUser does not see it.
+    // The test database has its foreign keys on, thus this passes by the cascade too; on a remote database only the query removes it.
+    await rawQuery(deps.db, "INSERT INTO oauth_resource (id, identifier, name) VALUES (?, ?, ?)", [randomUUID(), "res-of-A", "r"]);
+    await rawQuery(deps.db, "INSERT INTO oauth_client (id, client_id, user_id, redirect_uris) VALUES (?, ?, ?, ?)", [randomUUID(), "client-of-A", A.userId, "[]"]);
+    await rawQuery(deps.db, "INSERT INTO oauth_client_resource (id, client_id, resource_id) VALUES (?, ?, ?)", [randomUUID(), "client-of-A", "res-of-A"]);
 
     await deleteUserAccount(deps, A.human);
+    expect(await rawQuery(deps.db, "SELECT id FROM oauth_client_resource WHERE client_id = 'client-of-A'")).toHaveLength(0);
 
     // snapshotOfUser reads each table with a user column from the schema, thus a new table is checked with no change
     for (const [table, rows] of Object.entries(await snapshotOfUser(deps, A.userId))) expect(rows, table).toEqual([]);

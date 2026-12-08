@@ -38,7 +38,7 @@ export function Hero({ label, value, currency, dayChange, dayChangePct, series, 
         <Segmented label="Period" numeric value={period} options={periods.map((p) => ({ ...p, href: `${periodBase}?period=${p.value}` }))} />
       </div>
       {note && <p className={`max-w-[68ch] ${noteTone === "accent" ? "text-accent-ink" : "text-ink-muted"}`}>{note}</p>}
-      <Chart series={series} onPoint={setIndex} />
+      <Chart series={series} label={`Chart of ${label}`} locale={display.locale} onPoint={setIndex} />
       <StatRow stats={stats} />
     </section>
   );

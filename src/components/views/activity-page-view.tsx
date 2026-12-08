@@ -16,9 +16,10 @@ function href(params: Record<string, string | null | undefined>, hash = "") {
 
 const older = "type-small self-start text-ink-muted transition-colors duration-100 hover:text-ink";
 
-export function ActivityPageView({ filter, items, nextCursor, operations, nextOperationsCursor, assetId, display }: {
+// Each "Older" link keeps the page of the other list: `cursor` and `opsCursor` are the pages shown now.
+export function ActivityPageView({ filter, items, nextCursor, operations, nextOperationsCursor, assetId, cursor, opsCursor, display }: {
   filter: Filter; items: ActivityView[]; nextCursor: string | null; operations: OperationView[];
-  nextOperationsCursor: string | null; assetId?: string; display: Display;
+  nextOperationsCursor: string | null; assetId?: string; cursor?: string; opsCursor?: string; display: Display;
 }) {
   const f = filter === "ALL" ? null : filter;
   return (
@@ -34,12 +35,12 @@ export function ActivityPageView({ filter, items, nextCursor, operations, nextOp
       <section aria-labelledby="changes" className="flex flex-col gap-2">
         <BlockHeading id="changes" title="Changes" />
         {items.length ? <ActivityList items={items} display={display} /> : <EmptyState><p>No activity yet</p></EmptyState>}
-        {nextCursor && <Link href={href({ filter: f, cursor: nextCursor, assetId })} className={older}>Older</Link>}
+        {nextCursor && <Link href={href({ filter: f, cursor: nextCursor, opsCursor, assetId })} className={older}>Older</Link>}
       </section>
       <section id="ledger" aria-labelledby="ledger-title" className="flex flex-col gap-2">
         <BlockHeading id="ledger-title" title="Ledger" />
         {operations.length ? <Ledger operations={operations} display={display} /> : <EmptyState><p>No operations yet</p></EmptyState>}
-        {nextOperationsCursor && <Link href={href({ filter: f, assetId, opsCursor: nextOperationsCursor }, "#ledger")} className={older}>Older</Link>}
+        {nextOperationsCursor && <Link href={href({ filter: f, cursor, assetId, opsCursor: nextOperationsCursor }, "#ledger")} className={older}>Older</Link>}
       </section>
     </>
   );

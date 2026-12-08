@@ -18,6 +18,6 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const display = { now: deps.now().toISOString(), timeZone: settings.timeZone, locale: settings.locale };
   return (
     <ActivityPageView filter={filter} items={activity.items} nextCursor={activity.nextCursor} operations={ledger.operations}
-      nextOperationsCursor={ledger.nextCursor} assetId={q.assetId} display={display} />
+      nextOperationsCursor={ledger.nextCursor} assetId={q.assetId} cursor={q.cursor} opsCursor={q.opsCursor} display={display} />
   );
 }

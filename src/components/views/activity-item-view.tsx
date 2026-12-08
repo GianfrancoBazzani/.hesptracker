@@ -6,7 +6,7 @@ import { ActivitySentence } from "../activity-sentence";
 import { ActorMark } from "../actor-mark";
 import { BlockHeading } from "../block-heading";
 import { Button } from "../button";
-import type { ActionResult, Display } from "../display";
+import { attempt, type ActionResult, type Display } from "../display";
 import { Ledger } from "../ledger";
 import { List, Row } from "../list";
 import { Notice } from "../notice";
@@ -29,7 +29,7 @@ export function ActivityItemView({ item, showAll, onUndo, display }: {
 
   async function undo() {
     setBusy(true);
-    const r = await onUndo();
+    const r = await attempt(onUndo);
     setResult((prev) => ({ n: (prev?.n ?? 0) + 1, r }));
     setBusy(false);
   }

@@ -1,6 +1,6 @@
 # hackaton-hesperides-taller-ai
 
-Project for the Hespérides hackathon AI workshop (taller).
+
 
 ## Overview
 

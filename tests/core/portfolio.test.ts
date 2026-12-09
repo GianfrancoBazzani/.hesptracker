@@ -217,6 +217,35 @@ describe("the price update and the portfolio reads", () => {
     expect(await mark()).toBe(false);
   });
 
+  // The update of a read has a time budget. If each read started again at the first pair, the budget
+  // would end before the later pairs, and they would never get a price of the current day. Here the
+  // price of BTC is 5 minutes old (fresh) and ETH has no price of the current day: the read asks the
+  // provider only for ETH.
+  it("skips a pair with a fresh price in the update of a read, so that each read makes progress", async () => {
+    const { human } = await makeUser(deps);
+    const accountId = (await makeAccount(deps, human)).id;
+    await write(
+      human,
+      op({ accountId, quantity: "1", executedAt: "2026-12-02T10:00:00Z" }),
+      op({ accountId, asset: { source: "KRAKEN", symbol: "ETH" }, quantity: "1", executedAt: "2026-12-02T10:00:00Z" }),
+    );
+    await seedPrice(deps, { source: "KRAKEN", symbol: "BTC", currency: "EUR", date: "2026-12-08", close: "101", fetchedAt: "2026-12-08T09:55:00.000Z" });
+    deps.prices.calls.length = 0;
+
+    const { positions } = await getPortfolio(deps, human);
+    expect(deps.prices.calls.filter((call) => call.includes("BTC/EUR"))).toEqual([]);
+    expect(deps.prices.calls).toContain("getCurrentPrice:ETH/EUR");
+    expect(positions.map((p) => [p.asset.symbol, p.price, p.priceStale]).sort()).toEqual([
+      ["BTC", "101", false], // the stored price
+      ["ETH", "100", false], // the current price of the fake
+    ]);
+
+    // The job has no budget: it updates each pair, also a fresh one.
+    deps.prices.calls.length = 0;
+    await refreshPrices(deps, {});
+    expect(deps.prices.calls).toContain("getCurrentPrice:BTC/EUR");
+  });
+
   it("gives the stored prices when the update of a read passes its time budget (R36, F11)", async () => {
     // The user holds 1 ETH; the close of 2026-12-07 (2400) is stored and complete, thus the update
     // of the read asks only the current price. The provider accepts that call and does not answer.

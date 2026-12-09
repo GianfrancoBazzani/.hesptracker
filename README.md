@@ -1,8 +1,8 @@
+# .hesptracker
+
 <p align="center">
   <img src="docs/banner.svg" alt=".HESPTRACKER — Agentic-first portfolio tracker" width="100%" />
 </p>
-
-# .hesptracker
 
 Project for the Hespérides hackathon AI workshop (taller).
 

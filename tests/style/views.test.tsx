@@ -146,6 +146,11 @@ test("Settings: the exchanges block, and the sync items (plan 3)", () => {
   for (const input of secretInputs) { expect(input).toContain('autoComplete="off"'); expect(input).not.toMatch(/\svalue=/); }
   expect(s.html).toContain("Give the key only the permission to query closed orders and trades. The tracker places no order.");
   expect(s.html).not.toMatch(/<form[^>]*action=/);                                                       // the form submits with onSubmit
+  // A submit before the page is interactive is a submit of the browser. With the default method (GET), the
+  // browser puts the key and the secret in the URL: the history and the logs of the host then hold them.
+  const secretForms = s.html.split("<form").slice(1).filter((form) => form.split("</form>")[0].includes('type="password"'));
+  expect(secretForms).toHaveLength(1);
+  expect(secretForms[0].split(">")[0]).toMatch(/method="post"/i);
   const sentence = (item: typeof sampleSyncItem) => renderView(<ActivitySentence item={item} display={sampleDisplay} />).html;
   expect(sentence(sampleSyncItem)).toBe("Synced 3 operations from Kraken, adopted 1, skipped 2");
   expect(sentence({ ...sampleSyncItem, data: { ...(sampleSyncItem.data as SyncRunData), adopted: 0, skippedCount: 0 } } as typeof sampleSyncItem)).toBe("Synced 3 operations from Kraken");

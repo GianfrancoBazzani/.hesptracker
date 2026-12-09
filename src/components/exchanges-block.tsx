@@ -84,7 +84,8 @@ export function ExchangesBlock({ connections, krakenAccounts, onAdd, onSync, onR
         </List>
       )}
       <p className="max-w-[68ch] text-ink-muted">Give the key only the permission to query closed orders and trades. The tracker places no order.</p>
-      <form onSubmit={add} className="flex flex-col gap-5">
+      {/* method="post": a submit before the page is interactive must not put the key and the secret in the URL. */}
+      <form method="post" onSubmit={add} className="flex flex-col gap-5">
         <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
           <Field label="API key" name="apiKey" type="password" autoComplete="off" />
           <Field label="API secret" name="apiSecret" type="password" autoComplete="off" />

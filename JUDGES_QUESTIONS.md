@@ -67,7 +67,11 @@ Las preguntas que ya os he hecho son las del simulacro del miércoles 2 y las de
 
    - **Francisco Rodriguez-Carretero Roldan** (@Flamyon) TODO
    - **Gabriel Borrego Roldán** (@Gabriel31921) TODO
-   - **Pablo Valdés** (@pvalbla) TODO
+   - **Pablo Valdés** (@pvalbla) — Escribí `STYLE.md`, la guía de diseño del dashboard: los temas claro y oscuro, los tokens semánticos de color, la tipografía, el formato de los números (y cómo mostrar un valor que falta o está desactualizado), los componentes y los patrones de los agentes.
+
+     En el Plan 3 implementé la conexión con Kraken: el conector de solo lectura a través de CCXT, el cifrado de la clave del exchange antes de guardarla, la sincronización (con su bloqueo, el cursor y los recuentos), la detección de la moneda base, las herramientas MCP de sincronización y el bloque Exchanges de Ajustes. Añadí las pruebas que comprueban que la clave no aparece en ningún resultado, fila guardada ni log, y que un usuario no puede ver ni usar las conexiones de otro.
+
+     También escribí dos skills para el agente del usuario, sin cambiar el código del servidor: `hesptracker-daily-research`, que resume las noticias de las últimas 48 horas de cada activo con su fuente, y `hesptracker-news-recommendations`, que recomienda reducir, aumentar, mantener o vigilar cada activo según las noticias, sin dar cantidades y sin registrar nada hasta que el usuario diga que ha operado.
    - **Gianfranco Bazzani** (@GianfrancoBazzani) TODO
 
 > Lo que cada uno entienda y defienda es nuestra forma de saber qué ha aportado. No vale contestar que no sabéis qué os ha hecho el agente: quien no sabe explicar lo suyo no saca buena nota aunque funcione.

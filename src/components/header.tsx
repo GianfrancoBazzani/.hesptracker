@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "./button";
 import { openPalette, pages } from "./command-palette";
+import { Logo } from "./logo";
 
 function current(pathname: string, href: string) {
   return href === "/" ? pathname === "/" || pathname.startsWith("/holdings") || pathname.startsWith("/positions") : pathname.startsWith(href);
@@ -23,7 +24,7 @@ export function Header() {
   return (
     <>
       <header className="flex h-[72px] items-center gap-6 border-b border-line">
-        <Link href="/" className="type-logo text-ink">.hespTracker</Link>
+        <Link href="/" aria-label=".hespTracker"><Logo /></Link>
         <nav aria-label="Main" className="type-body flex gap-6 max-sm:hidden"><NavLinks pathname={pathname} /></nav>
         <Button variant="quiet" onClick={openPalette} className="ml-auto justify-between sm:min-w-[240px]">
           Search

@@ -1,17 +1,15 @@
 // The helpers of the tests: a temporary database, a fixed clock, a fake price provider, and the
 // rows that a test needs. No helper calls Kraken.
 import { randomUUID } from "node:crypto";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { createAccount } from "@/core";
 import type { AccountView, Actor, AgentActor, Amount, Deps, OperationInput } from "@/core";
-import { createDb } from "@/db/client";
 import { migrate } from "@/db/migrate";
 import { findProviderAsset, insertAssetIfAbsent } from "@/db/queries/asset";
 import { upsertPrices } from "@/db/queries/price";
 import { rawQuery } from "@/db/raw";
 import { createLogger } from "@/lib/log";
 import type { PriceProvider } from "@/providers/price-provider";
+import { createTempDb } from "./temp-db";
 
 const START = "2026-12-08T10:00:00.000Z";
 
@@ -99,10 +97,11 @@ export class FakePriceProvider implements PriceProvider {
 
 export type TestDeps = Deps & { clock: { set(iso: string): void }; prices: FakePriceProvider; logLines: string[] };
 
-// A new temporary SQLite file for each call, with the migrations and the seed. The clock starts at
-// 2026-12-08T10:00:00.000Z and moves only with clock.set. Each log line goes to logLines.
+// A new temporary SQLite file for each call, with the migrations and the seed. tests/setup.ts
+// deletes it after the last test of the file. The clock starts at 2026-12-08T10:00:00.000Z and
+// moves only with clock.set. Each log line goes to logLines.
 export async function makeTestDeps(): Promise<TestDeps> {
-  const db = createDb(`file:${join(tmpdir(), `hesptracker-test-${randomUUID()}.db`)}`);
+  const db = createTempDb("deps");
   await migrate(db);
   let current = new Date(START);
   const now = () => new Date(current.getTime());

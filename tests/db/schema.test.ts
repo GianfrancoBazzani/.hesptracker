@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createDb, inTransaction, type Db } from "@/db/client";
+import { inTransaction, type Db } from "@/db/client";
 import { migrate } from "@/db/migrate";
 import { rawQuery } from "@/db/raw";
 import { account } from "@/db/schema";
 import { seed } from "@/db/seed";
+import { createTempDb } from "../temp-db";
 
 const NOW = "2026-12-08T10:00:00.000Z";
 
@@ -81,7 +80,7 @@ describe("the schema of the tracker tables", () => {
 
   // Each test: a new SQLite file, then migrate, which also runs the seed (R5).
   beforeEach(async () => {
-    db = createDb(`file:${join(tmpdir(), `hesptracker-schema-${randomUUID()}.db`)}`);
+    db = createTempDb("schema");
     await migrate(db);
     userA = await insertUser(db);
     userB = await insertUser(db);

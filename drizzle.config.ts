@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
 import { defineConfig } from "drizzle-kit";
 
-// `pnpm db:migrate` reads DATABASE_URL and DATABASE_AUTH_TOKEN from the environment, or from
-// .env.local as `next dev` does. A variable of the environment takes precedence over the file.
+// A drizzle-kit command that connects (for example `drizzle-kit studio`) reads DATABASE_URL and
+// DATABASE_AUTH_TOKEN from the environment, or from .env.local as `next dev` does. A variable of the
+// environment takes precedence over the file. `pnpm db:migrate` runs src/db/migrate.ts instead.
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 export default defineConfig({

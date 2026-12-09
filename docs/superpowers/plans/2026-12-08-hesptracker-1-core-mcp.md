@@ -91,13 +91,16 @@ type Actor =
   | { kind: "sync"; userId: string; startedBy: string };   // "schedule" | "human" | callsign
 type AgentActor = Extract<Actor, { kind: "agent" }>;
 type Deps = { db: Db; prices: PriceProvider; now: () => Date; log: Logger };
-class CoreError extends Error { constructor(code: ErrorCode, message: string); code: ErrorCode; }
+type LogFields = Record<string, unknown>;
+type Logger = { info(message: string, fields?: LogFields): void; error(message: string, fields?: LogFields): void };   // src/lib/log.ts makes it; a field never holds a secret
+class CoreError extends Error { constructor(code: ErrorCode, message: string); readonly code: ErrorCode; }
 
 getSettings(deps, actor): Promise<Settings>
 updateSettings(deps, actor, patch: Partial<{ baseCurrency: string; timeZone: string; locale: string }>): Promise<Settings>
 initTimeZone(deps, actor, timeZone: string): Promise<void>          // sets the time zone only if it is null
 createAccount(deps, actor, input: { platformName: string; name: string }): Promise<AccountView>
 createAccountInTx(tx, deps, actor, input: { platformName: string; name: string }): Promise<AccountView>   // the same rules, in the transaction of the caller
+setBaseCurrencyIfNull(tx, userId, baseCurrency: string): Promise<void>   // query of src/db/queries/settings.ts: one upsert that sets the base currency only if it is null; it creates the absent row (R12)
 listAccounts(deps, actor): Promise<AccountView[]>
 getClientName(deps, clientId: string): Promise<string | null>       // for the Consent page
 checkAgentAccess(deps, input: { userId: string; clientId: string }): Promise<void>   // throws AGENT_REMOVED
@@ -114,14 +117,14 @@ restoreOperation(deps, actor, operationId: string): Promise<{ activityId: string
 getPortfolio(deps, actor): Promise<Portfolio>
 getPosition(deps, actor, assetId: string): Promise<PositionView>
 getValueSeries(deps, actor, input: { period: Period; assetId?: string }): Promise<ValueSeries>
-listActivity(deps, actor, opts: { filter?: "ALL" | "AGENTS" | "YOU"; limit?: number; cursor?: string }): Promise<{ items: ActivityView[]; nextCursor: string | null }>
+listActivity(deps, actor, opts: { filter?: ActivityFilter; limit?: number; cursor?: string }): Promise<{ items: ActivityView[]; nextCursor: string | null }>   // filter default "ALL"
 getActivityItem(deps, actor, activityId: string): Promise<ActivityDetail>
 markActivityReviewed(deps, actor, activityId: string): Promise<void>
 undoActivity(deps, actor, activityId: string): Promise<{ activityId: string }>
 addActivity(tx, deps, actor, input: ActivityPayload & { status?: "DONE" | "FAILED"; requestId?: string }): Promise<string>
 getContext(deps, actor): Promise<Context>
 refreshPrices(deps, scope: { userId?: string }): Promise<{ updated: number; failed: number }>
-recordToolCall(deps, actor, call: { toolName: string; args: unknown; status: "OK" | "ERROR"; durationMs: number; activityId?: string }): Promise<void>
+recordToolCall(deps, actor: AgentActor, call: { toolName: string; args: unknown; status: "OK" | "ERROR"; durationMs: number; activityId?: string }): Promise<void>   // only MCP calls are traced: tool_call.agent_id is NOT NULL
 ```
 
 ```ts
@@ -169,6 +172,7 @@ type ActivityPayload =
   | { type: "AGENT_ADDED" | "AGENT_REMOVED"; data: { callsign: string; name: string } }
   | { type: "SYNC_RUN"; data: SyncRunData };                                     // plan 3 writes the last three types
 type ActivityType = ActivityPayload["type"];
+type ActivityFilter = "ALL" | "AGENTS" | "YOU";                                     // AGENTS gives the AGENT and SYNC items; YOU gives the HUMAN items
 type ActivityView = { id: string; actor: "HUMAN" | "AGENT" | "SYNC"; agentCallsign: string | null;
   status: "DONE" | "FAILED"; reviewedAt: string | null; createdAt: string } & ActivityPayload;
 type ActivityDetail = ActivityView & { canUndo: boolean; operations: OperationView[];
@@ -186,7 +190,9 @@ Test helpers of `tests/helpers.ts`:
 type TestDeps = Deps & { clock: { set(iso: string): void }; prices: FakePriceProvider; logLines: string[] };
 makeTestDeps(): Promise<TestDeps>          // a new temporary SQLite file, the migrations, the seed; the clock starts at 2026-12-08T10:00:00.000Z
 makeUser(deps, opts?: { timeZone?: string; baseCurrency?: string }): Promise<{ userId: string; human: Actor }>   // the two values are null by default
-makeAgent(deps, userId: string, callsign?: string): Promise<AgentActor>    // inserts an agent row directly; adds no activity item; default "TST"
+makeAgent(deps, userId: string, callsign?: string): Promise<AgentActor>    // inserts an agent row directly; adds no activity item; default "TST"; its OAuth client id is "test-client-<agent id>"
+seedOAuthClient(deps, clientId: string, clientName: string | null): Promise<void>   // an OAuth client row as Better Auth stores it (Task 7)
+seedConsent(deps, userId: string, clientId: string, at: string): Promise<void>       // a consent of the user to the client at the ISO time `at` (Task 7)
 makeAccount(deps, actor: Actor, platformName?: string): Promise<AccountView>
 seedPrice(deps, input: { source: "KRAKEN"; symbol: string; currency: string; date: string; close: Amount; fetchedAt?: string }): Promise<void>
   // fetchedAt default: one hour after the end of `date`, thus a past day is complete; it also creates the asset if it is absent
@@ -442,7 +448,7 @@ expect((await listActivity(deps, human, {})).items).toHaveLength(2);            
 ```
 
 - [ ] **Step 2: Run the test.** Expected: FAIL.
-- [ ] **Step 3: Implement.** `createAccount` calls `createAccountInTx` in one transaction, which writes the account and its item. `baseCurrencyLocked` is true if the user has an operation, void or not. `updateSettings` gives `BASE_CURRENCY_LOCKED` for a change of the base currency if the lock is true; Task 10 adds the test for that case.
+- [ ] **Step 3: Implement.** `createAccount` calls `createAccountInTx` in one transaction, which writes the account and its item. `baseCurrencyLocked` is true if the user has an operation, void or not. `updateSettings` gives `BASE_CURRENCY_LOCKED` for a change of the base currency if the lock is true; the same value, in any case, is not a change. Task 6 tests the lock with one voided operation row that the test writes directly; Task 10 tests it through the write path. Add the query `setBaseCurrencyIfNull(tx, userId, currency)` (one upsert with `setWhere` on a null base currency, as `setTimeZoneIfNull`); the write path of Task 10 and plan 3 Task 4 use it.
 - [ ] **Step 4: Run the test.** Expected: PASS. Commit: `✨ feat: add the settings, the platforms, and the accounts`.
 
 ### Task 7: Agents and callsigns
@@ -618,7 +624,10 @@ expect(computePositions(shuffle(B))).toEqual(computePositions(B));              
 ### Task 10: The write path of the operations
 
 **Files:**
-- Create: `src/core/operations/validate.ts`, `src/core/operations/write.ts`, `src/core/operations/read.ts`, `src/core/operations/void.ts`, `src/db/queries/operation.ts`
+- Create: `src/core/operations/validate.ts`, `src/core/operations/write.ts`, `src/core/operations/void.ts`, `src/db/queries/operation.ts`
+- Modify: `src/core/operations/read.ts`: keep the type `OperationView` (Task 5 made it; activity.ts and index.ts import it) and add `listOperations`.
+- Modify: `src/core/index.ts`: export the type `OperationInput` of the contract (defined in `src/core/operations/write.ts`).
+- Modify: `tests/helpers.ts`: delete the local `OperationInput` type (Task 4 put a copy there) and use `import type { Actor, AgentActor, Amount, Deps, OperationInput } from "@/core"`.
 - Test: `tests/core/writes.test.ts`, `tests/core/operations-read.test.ts`
 
 **Interfaces:**
@@ -632,7 +641,7 @@ Sequence of `writeOperations`:
 3. For each `KRAKEN` asset of the operations that have no issue, call `resolveKrakenAsset`. `UNKNOWN_SYMBOL` is an error of that operation. Then call `ensureDailyPrices` one time for each asset, from the day of its earliest operation in the call. A `KRAKEN` asset is global, thus it can stay if the call writes nothing.
 4. Run the other checks below.
 5. If one error exists, give `rejected` with all the errors. If not, and one warning exists and `acceptWarnings` is not true, give `warnings` with all the warnings.
-6. In one transaction: create the absent `MANUAL` assets, insert the operations with the origin from the actor kind, add one `OPERATIONS_ADDED` item with the request id, set `activity_id` of the operations, and set the base currency if it is empty.
+6. In one transaction: create the absent `MANUAL` assets, insert the operations with the origin from the actor kind, add one `OPERATIONS_ADDED` item with the request id, set `activity_id` of the operations, and set the base currency if it is empty with `setBaseCurrencyIfNull(tx, userId, currency)` of `src/db/queries/settings.ts`. It is an upsert, because a real user has no row of settings (R12): a plain `UPDATE user_settings` changes nothing for that user, and the tests do not see it, because `makeUser` inserts a row. Do not call `updateSettings` here: it gives `NOT_ALLOWED` to an agent, and it opens its own transaction, which fails fast inside this one.
 
 Checks:
 - `ACCOUNT_NOT_FOUND`: the account is not an account of the user.
@@ -702,6 +711,18 @@ expect((await write(op({ accountId, quantity: "11", asset: { source: "KRAKEN", s
 // the first written operation sets the base currency, and then the currency is locked
 expect(await getSettings(deps, human)).toMatchObject({ baseCurrency: "EUR", baseCurrencyLocked: true });
 await expect(updateSettings(deps, human, { baseCurrency: "USD" })).rejects.toMatchObject({ code: "BASE_CURRENCY_LOCKED" });
+expect(await updateSettings(deps, human, { baseCurrency: "eur" })).toMatchObject({ baseCurrency: "EUR" });          // the same value is not a change
+// a real user has no row of settings (R12): the first write creates it; a void does not unlock the currency
+const solo = await makeUser(deps); const soloAgent = await makeAgent(deps, solo.userId);
+await rawQuery(deps.db, "DELETE FROM user_settings WHERE user_id = ?", [solo.userId]);
+const soloAccount = await makeAccount(deps, solo.human);
+const s1 = await addOperations(deps, soloAgent, { requestId: "solo-1", operations: [op({ accountId: soloAccount.id })], acceptWarnings: true });
+expect(s1.status).toBe("written");
+expect(await getSettings(deps, solo.human)).toMatchObject({ baseCurrency: "EUR", baseCurrencyLocked: true });
+await voidOperation(deps, soloAgent, s1.operations[0].id);                                                           // every operation of the user is void now
+expect(await getSettings(deps, solo.human)).toMatchObject({ baseCurrency: "EUR", baseCurrencyLocked: true });
+await expect(updateSettings(deps, solo.human, { baseCurrency: "USD" })).rejects.toMatchObject({ code: "BASE_CURRENCY_LOCKED" });
+expect(await updateSettings(deps, solo.human, { baseCurrency: "eur" })).toMatchObject({ baseCurrency: "EUR" });
 // the result, the item, and the author
 const w = await write(op({ accountId, quantity: "0.5", unitPrice: "40000", fee: "2" }));
 expect(w.operations[0]).toMatchObject({ origin: "AGENT", agentCallsign: "TST", activityId: w.activityId, quantity: "0.5", unitPrice: "40000", fee: "2", amount: "20000",
@@ -723,7 +744,7 @@ expect((await listOperations(deps, human, { assetId: ethId })).operations.every(
 - [ ] **Step 2: Run the tests.** Expected: FAIL.
 - [ ] **Step 3: Implement the validation and `writeOperations`.** For the race of Review Focus 3: catch the unique error of (`agent_id`, `request_id`) and give the stored result.
 - [ ] **Step 4: Implement `voidOperation`, `restoreOperation`, and `listOperations`.** A void adds an `OPERATION_VOIDED` item with `voided: [id]`. A restore adds an `OPERATION_RESTORED` item with `activated: [id]`. Each is one transaction. The limit of `listOperations` is `PAGE_SIZE_DEFAULT`, with a maximum of `PAGE_SIZE_MAX`.
-- [ ] **Step 5: Run the tests.** Expected: PASS. Commit: `✨ feat: add the write path of the operations with its errors and warnings`.
+- [ ] **Step 5: Run the tests.** Expected: PASS. Check that `grep -n "type OperationInput" tests/` finds nothing: the helper `op` uses the type of the core. Commit: `✨ feat: add the write path of the operations with its errors and warnings`.
 
 ### Task 11: Undo
 

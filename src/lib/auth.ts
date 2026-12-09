@@ -1,3 +1,5 @@
+// The Better Auth configuration: the GitHub sign-in with the allowlist, the OAuth server for the MCP
+// clients (the MCP plugin and client metadata documents), and the rate limit of the auth routes.
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { mcp } from "@better-auth/mcp";

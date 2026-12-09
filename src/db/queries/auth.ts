@@ -1,3 +1,5 @@
+// The queries on the tables of Better Auth that the core needs: the name of an OAuth client, the time
+// of a consent, and the revocation of the tokens and the consent of a client.
 import { and, desc, eq } from "drizzle-orm";
 import { oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken } from "../auth-schema";
 import { inTransaction, type Db } from "../client";

@@ -1,3 +1,4 @@
+// The human actor of a page or an action, from the session cookie.
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Actor } from "@/core/actor";

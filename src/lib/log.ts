@@ -1,9 +1,7 @@
-export type LogFields = Record<string, unknown>;
+import type { LogFields, Logger } from "@/core/deps";
 
-export type Logger = {
-  info(message: string, fields?: LogFields): void;
-  error(message: string, fields?: LogFields): void;
-};
+// The core defines the type of the logger; this file makes the logger of the application.
+export type { LogFields, Logger };
 
 // Each line is one JSON object with the request id. A field never holds a secret, a token, or an exchange key.
 export function createLogger(requestId: string, sink?: (line: string) => void): Logger {

@@ -170,6 +170,9 @@ describe("computeAllocation", () => {
       positionOf(symbol, { asset: { id: `asset-${symbol}`, source: "MANUAL", symbol, name: symbol, assetClass } });
     const a = computeAllocation(portfolioOf([manual("ACME", "STOCK"), manual("BETA", " stock ")]), [main], { basis: "INVESTED" });
     expect(a.byClass.rows).toEqual([{ key: "STOCK", label: "STOCK", detail: "ACME, BETA", value: "400", weight: "100", positions: 2 }]);
+    // A space and an underscore are the same separator: "Real Estate" and "REAL_ESTATE" are one class.
+    const b = computeAllocation(portfolioOf([manual("ACME", "Real Estate"), manual("BETA", "REAL_ESTATE")]), [main], { basis: "INVESTED" });
+    expect(b.byClass.rows).toEqual([{ key: "REAL_ESTATE", label: "REAL_ESTATE", detail: "ACME, BETA", value: "400", weight: "100", positions: 2 }]);
   });
 
   it("adds the accounts of one platform, and counts an asset in two of its accounts one time", () => {

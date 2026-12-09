@@ -62,9 +62,10 @@ type Bucket = {
   holdings: number;
 };
 
-// Two classes that differ only in case and spaces are one class (design 5.3).
+// Two classes that differ only in case, spaces, and underscores are one class (design 5.3): the key is
+// trimmed, in capital letters, with each run of spaces and underscores as one underscore.
 function classKey(position: PositionView): string {
-  return position.asset.assetClass.trim().toUpperCase();
+  return position.asset.assetClass.trim().toUpperCase().replace(/[\s_]+/g, "_");
 }
 
 function compareText(a: string, b: string): number {

@@ -77,7 +77,7 @@ The code computes. It validates each field, finds possible duplicates, writes th
 
 - An allowlist of GitHub logins says who can register (`GITHUB_ALLOWLIST`; empty lets all users register).
 - An MCP client logs in through OAuth with PKCE. The consent of the user is the authorization of the agent.
-- An MCP client identifies itself with its Client ID Metadata Document. No signed-in user can create, change, or delete an OAuth client through the `/api/auth/oauth2/*-client` endpoints (`clientPrivileges` in `src/lib/auth.ts`), thus no user can make a client with a false name, such as "Claude Code", and a redirect URI of their own.
+- An MCP client identifies itself with its Client ID Metadata Document. No signed-in user can create, change, or delete an OAuth client through the `/api/auth/oauth2/*-client` endpoints (`clientPrivileges` in `src/lib/auth.ts`), thus no signed-in user can register a client through these endpoints. A metadata document can still give any name, such as "Claude Code": the name is not an identity. Thus the Consent page also shows the host of the metadata document of the client, which the client cannot choose.
 - The human can remove an agent. The removal revokes its tokens and its consent, and the MCP route refuses its token on the next call (401).
 - Each agent makes at most 60 tool calls in 60 seconds. Before a tool runs, the MCP layer counts the calls of the agent in the last 60 seconds and records the new call, in one transaction; the database queue of the server instance runs these transactions one after the other, thus calls that start at the same time cannot pass the limit. Above the limit, the MCP route gives a 429 status with `Retry-After: 60`; a call that passed the check of the route while other calls ran gives the tool error `RATE_LIMITED` and does not run. A call refused by the limit is not recorded. The limit is for each agent: a different agent of the same user is not stopped. The MCP route refuses a JSON-RPC batch (a JSON array body) with a 400 status.
 - The MCP layer records each tool call (the tool, the parsed input, the status, and the duration) as the trace of the activity item that the call added. An input that does not parse is recorded with only the names of its incorrect fields.
@@ -92,10 +92,10 @@ The build has three parts, each with its own plan.
 | Part | Plan | State |
 | --- | --- | --- |
 | 1. Core and MCP server | [plan 1](docs/superpowers/plans/2026-12-08-hesptracker-1-core-mcp.md) | Built (Tasks 1 to 16): the skeleton and CI, the environment check, the database and its queue, the auth with the allowlist and the Sign-in and Consent pages, the MCP route with its access check and its rate limit, the activity record, the settings and accounts, the Kraken price provider and the asset catalogue, the agent records, the positions, the write of operations with its errors, warnings, and request ids, the void and the restore, the undo, the price update, the portfolio and position reads, the context, the value series, the price job route, the eight MCP tools with their trace, and the tests of the isolation of the users and of the full loop. Left: the checks by hand on the deploy (the owner; see [Checks by hand after the deploy](#checks-by-hand-after-the-deploy)). |
-| 2. Dashboard | [plan 2](docs/superpowers/plans/2026-12-08-hesptracker-2-dashboard.md) | Not started |
+| 2. Dashboard | [plan 2](docs/superpowers/plans/2026-12-08-hesptracker-2-dashboard.md) | Built (Tasks 1 to 10): the tokens, the fonts, the theme, and the style checks, the base components, the application shell with the command palette, the Overview, Holdings, Activity, Activity item (with the trace and the undo), Agents, Position, and Settings pages, and the deletion of a user account. Left: the checks by hand on the deploy (checks 2, 3, and 5 of the spec, and the keyboard, zoom, and theme checks of `STYLE.md` section 15). |
 | 3. Sync with Kraken | [plan 3](docs/superpowers/plans/2026-12-08-hesptracker-3-sync.md) | Not started |
 
-The MCP tools of the first version are built: `get_context`, `search_assets`, `create_account`, `add_operations`, `list_operations`, `void_operation`, `restore_operation`, and `get_portfolio` (`src/mcp/tools/`). Each tool calls one core function. The server sends the agent an `instructions` text with the sequence above and the rules: decimal strings, times with their offset, a new request id for each new write, no arithmetic, and each warning told to the user. The undo and the review are core functions; the dashboard pages that call them come with plan 2.
+The MCP tools of the first version are built: `get_context`, `search_assets`, `create_account`, `add_operations`, `list_operations`, `void_operation`, `restore_operation`, and `get_portfolio` (`src/mcp/tools/`). Each tool calls one core function. The server sends the agent an `instructions` text with the sequence above and the rules: decimal strings, times with their offset, a new request id for each new write, no arithmetic, and each warning told to the user. The undo and the review are core functions; the Activity item page of the dashboard calls them.
 
 ## Reference apps
 
@@ -129,8 +129,29 @@ The tests need no environment variable, no `.env.local`, and no network. `tests/
 pnpm lint        # ESLint, with the boundary rule of the core
 pnpm typecheck   # tsc --noEmit
 pnpm test        # all the tests (Vitest)
+pnpm check:style # the search checks of STYLE.md section 16.7
 pnpm build       # the production build; it needs the variables of .env.example
 ```
+
+### Pages
+
+| Route | What it shows |
+| --- | --- |
+| `/` | Overview: the net asset value, the chart, the holdings, and the last five changes |
+| `/holdings` | All the positions |
+| `/positions/<assetId>` | One position: its value, its chart, its numbers, and its operations |
+| `/activity` | Each change with its author, and the ledger of the operations |
+| `/activity/<id>` | One change: its operations, the trace of the tool calls, and the `Undo` button |
+| `/agents` | The connected agents: change a callsign or a name, or remove an agent |
+| `/settings` | Connect an agent, the preferences, log out, and delete the user account |
+
+### Connect an agent
+
+The Settings page shows the URL of the MCP server: `<your deploy>/api/mcp`.
+
+- Claude Code: `claude mcp add --transport http hesptracker <url>`, then log in with GitHub when the agent asks.
+- Claude: open Settings, then Connectors, then Add custom connector, and paste the URL.
+
 
 ### Database
 
@@ -199,7 +220,7 @@ You need accounts on GitHub, [Turso](https://turso.tech) (with the `turso` CLI),
 
 ## Checks by hand after the deploy
 
-The owner does these checks on the deploy, after the steps above, and writes the results in the pull request. They are the checks by hand 1, 4, 5, 6, 7, and 8 of the spec (section 12): each depends more on Better Auth, on the host, or on Kraken than on our code, thus no automated test does them. Check 2 and check 3 wait for the pages of plan 2. Check 9 waits for the sync of plan 3.
+The owner does these checks on the deploy, after the steps above, and writes the results in the pull request. They are the checks by hand 1, 4, 5, 6, 7, and 8 of the spec (section 12): each depends more on Better Auth, on the host, or on Kraken than on our code, thus no automated test does them. Check 2 and check 3 use the pages of plan 2 (its Tasks 6 and 7 give the steps). Check 9 waits for the sync of plan 3.
 
 `<BETTER_AUTH_URL>` is the URL of the deploy. The SQL commands read the Turso database: `turso db shell hesptracker "<sql>"`.
 

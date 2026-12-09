@@ -1,8 +1,14 @@
 // The queries on the tables of Better Auth that the core needs: the name of an OAuth client, the time
-// of a consent, and the revocation of the tokens and the consent of a client.
+// of a consent, the revocation of the tokens and the consent of a client, and the check that a user exists.
 import { and, desc, eq } from "drizzle-orm";
-import { oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken } from "../auth-schema";
+import { oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken, user } from "../auth-schema";
 import { inTransaction, type Db } from "../client";
+
+// True if the user account exists. The deletion of a user account removes it.
+export async function userExists(db: Db, userId: string): Promise<boolean> {
+  const rows = await db.select({ id: user.id }).from(user).where(eq(user.id, userId)).limit(1);
+  return rows.length > 0;
+}
 
 // The name that an OAuth client gave when it registered, or null.
 export async function getOAuthClientName(db: Db, clientId: string): Promise<string | null> {

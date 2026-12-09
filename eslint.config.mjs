@@ -57,6 +57,16 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": ["error", { patterns: coreBoundary }],
     },
   },
+  {
+    files: ["src/components/views/**"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [
+        drizzleOutsideDb,
+        { group: ["@/app/*"], message: "A view imports no action." },
+        { group: ["@/core", "@/core/*", "@/db/*", "@/lib/*"], allowTypeImports: true, message: "A view has no data access." },
+      ] }],
+    },
+  },
 ]);
 
 export default eslintConfig;

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   addOperations,
+  deleteUserAccount,
   getActivityItem,
   getPortfolio,
   getPosition,
@@ -22,7 +23,7 @@ import type { Actor, AgentActor, Deps } from "@/core";
 import { rawQuery } from "@/db/raw";
 import { runTool } from "@/mcp/run-tool";
 import { tools } from "@/mcp/tools";
-import { makeTestDeps, makeUser, op, seedConsent, seedOAuthClient, type TestDeps } from "../helpers";
+import { makeAccount, makeTestDeps, makeUser, op, seedConsent, seedOAuthClient, type TestDeps } from "../helpers";
 
 // The anti-goal "one user can read or change the data of a different user" (spec 2, 10, 12). User A
 // has data of each kind; user B and an agent of user B call each core function and each tool with
@@ -256,5 +257,59 @@ describe("the isolation of the users", () => {
     if (writtenByB.status === "written") expect(writtenByB.operations[0].asset.id).not.toBe(A.manualAssetId);
 
     expect(await snapshotOfUser(deps, A.userId)).toEqual(before); // no record of user A changed
+  });
+
+  // Plan 2, Task 9: the deletion of a user account.
+  it("deletes each record of user A, and keeps the data of user B and the global catalogue", async () => {
+    await rawQuery(
+      deps.db,
+      "INSERT INTO exchange_connection (id, user_id, account_id, encrypted_key, encrypted_secret, key_version, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [randomUUID(), A.userId, A.accountId, "k", "s", 1, deps.now().toISOString()],
+    );
+    const accountOfB = await makeAccount(deps, B.human);
+    expect(await addOperations(deps, B.agent, { requestId: "b-1", operations: [op({ accountId: accountOfB.id })] })).toMatchObject({
+      status: "written",
+    });
+    expect((await snapshotOfUser(deps, A.userId)).exchange_connection).toHaveLength(1);
+    // An OAuth client of user A and its resource link: the link has no user column, thus snapshotOfUser does not see it.
+    // The test database has its foreign keys on, thus this passes by the cascade too; on a remote database only the query removes it.
+    await rawQuery(deps.db, "INSERT INTO oauth_resource (id, identifier, name) VALUES (?, ?, ?)", [randomUUID(), "res-of-A", "r"]);
+    await rawQuery(deps.db, "INSERT INTO oauth_client (id, client_id, user_id, redirect_uris) VALUES (?, ?, ?, ?)", [randomUUID(), "client-of-A", A.userId, "[]"]);
+    await rawQuery(deps.db, "INSERT INTO oauth_client_resource (id, client_id, resource_id) VALUES (?, ?, ?)", [randomUUID(), "client-of-A", "res-of-A"]);
+
+    // A session and a linked GitHub login (it holds the access token of GitHub) of each user, as Better Auth makes them.
+    const at = deps.now().getTime();
+    for (const u of [A, B]) {
+      await rawQuery(deps.db, "INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id) VALUES (?, ?, ?, ?, ?, ?)", [
+        randomUUID(), at + 3_600_000, randomUUID(), at, at, u.userId,
+      ]);
+      await rawQuery(
+        deps.db,
+        "INSERT INTO auth_account (id, account_id, provider_id, user_id, access_token, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [randomUUID(), randomUUID(), "github", u.userId, "gho_test", at, at],
+      );
+    }
+    const before = await snapshotOfUser(deps, A.userId);
+    expect(before.session).toHaveLength(1);
+    expect(before.auth_account).toHaveLength(1);
+    const ofB = await snapshotOfUser(deps, B.userId);
+
+    await deleteUserAccount(deps, A.human);
+    expect(await rawQuery(deps.db, "SELECT id FROM oauth_client_resource WHERE client_id = 'client-of-A'")).toHaveLength(0);
+    expect(await snapshotOfUser(deps, B.userId)).toEqual(ofB); // each record of user B stays, also its session and its login
+
+    // snapshotOfUser reads each table with a user column from the schema, thus a new table is checked with no change
+    for (const [table, rows] of Object.entries(await snapshotOfUser(deps, A.userId))) expect(rows, table).toEqual([]);
+    expect((await getPortfolio(deps, B.human)).positions).toHaveLength(1); // the data of user B stays
+    expect(await rawQuery(deps.db, "SELECT id FROM asset WHERE source = 'KRAKEN'")).not.toHaveLength(0); // the global catalogue stays
+    await expect(deleteUserAccount(deps, B.agent)).rejects.toMatchObject({ code: "NOT_ALLOWED" }); // an agent cannot delete a user account
+    expect((await getPortfolio(deps, B.human)).positions).toHaveLength(1);
+  });
+
+  it("changes no record of user A when user B deletes its user account", async () => {
+    const before = await snapshotOfUser(deps, A.userId);
+    await deleteUserAccount(deps, B.human);
+    expect(await snapshotOfUser(deps, A.userId)).toEqual(before);
+    expect(await snapshotOfUser(deps, B.userId)).toEqual(expect.objectContaining({ user: [], operation: [] }));
   });
 });

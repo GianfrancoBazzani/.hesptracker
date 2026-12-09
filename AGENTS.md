@@ -120,10 +120,11 @@ Use Node.js 22.18 or later (`.nvmrc` holds `22`, CI uses Node 22, and `engines.n
 | `pnpm test tests/lib/env.test.ts` | Run one test file. |
 | `pnpm lint` | Run ESLint, with the boundary rule of the core. |
 | `pnpm typecheck` | Run the type check (`tsc --noEmit`). |
+| `pnpm check:style` | The search checks of `STYLE.md` section 16.7 on `src/app` and `src/components` |
 | `pnpm db:generate` | Write a new migration in `src/db/migrations/` from the Drizzle schema (`drizzle-kit generate`). Commit the migration. |
 | `pnpm db:migrate` | Apply the migrations of `src/db/migrations/` to `DATABASE_URL`, then the seed (`tsx src/db/migrate-cli.ts`). The seed adds the platform Kraken if it is absent. It reads `.env.local` if it exists. |
 
-Before each commit, run `pnpm lint`, `pnpm typecheck`, and `pnpm test`. CI also runs `pnpm build` with test values of the variables (`.github/workflows/ci.yml`).
+Before each commit, run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm check:style`. CI also runs `pnpm build` with test values of the variables (`.github/workflows/ci.yml`).
 
 When you add a command, write it in this section in the same pull request.
 

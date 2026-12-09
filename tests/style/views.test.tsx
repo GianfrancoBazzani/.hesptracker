@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import type { ActivityDetail } from "@/core";
+import type { ActivityDetail, SyncRunData } from "@/core";
 import { ConsentView } from "@/components/views/consent-view";
 import { SignInView } from "@/components/views/sign-in-view";
 import { ActivityPageView } from "@/components/views/activity-page-view";
@@ -10,9 +10,12 @@ import { PositionPageView } from "@/components/views/position-page-view";
 import { SettingsView } from "@/components/views/settings-view";
 import { HoldingsView } from "@/components/views/holdings-view";
 import { OverviewView } from "@/components/views/overview-view";
+import { ActivitySentence } from "@/components/activity-sentence";
+import { ExchangesBlock } from "@/components/exchanges-block";
 import {
   count, emptyPortfolio, emptySeries, noop, noopAction, sampleAgents, sampleDetail, sampleDetailOf, renderView, sampleActivity, sampleDisplay, samplePortfolio,
   samplePortfolioNoPrice, samplePortfolioOf, sampleManualPosition, samplePosition, sampleSettings, sampleOperations, sampleSeries,
+  noopSyncAction, sampleConnections, sampleFailedSyncItem, sampleKrakenAccounts, sampleSyncDetail, sampleSyncItem,
 } from "../fixtures/views";
 
 test("Sign-in and Consent: one primary button, the client name as plain text", () => {
@@ -118,6 +121,53 @@ test("Settings: connect, preferences, account, and the block of plan 3", () => {
   expect(s.html).toContain("Log out"); expect(s.html).toContain("Delete account");
   const withBlock = renderView(<SettingsView settings={sampleSettings} mcpUrl="x" {...handlers} exchanges={<section>Exchanges</section>} display={sampleDisplay} />);
   expect(withBlock.sections).toBe(4);
+});
+
+test("Settings: the exchanges block, and the sync items (plan 3)", () => {
+  const block = <ExchangesBlock connections={sampleConnections} krakenAccounts={sampleKrakenAccounts} onAdd={noopAction} onSync={noopSyncAction} onRemove={noopAction} display={sampleDisplay} />;
+  const s = renderView(<SettingsView settings={sampleSettings} mcpUrl="https://example.test/api/mcp" onSave={noopAction} onSignOut={noopAction} onDelete={noopAction} exchanges={block} display={sampleDisplay} />);
+  expect(s.sections).toBe(4); expect(s.primaries).toBe(0);
+  expect(count(s.html, 'type="password"')).toBe(2);
+  expect(s.html).toContain("The tracker places no order"); expect(s.html).toContain("Sync now");
+  expect(s.html).toContain("Running"); expect(s.html).toMatch(/<button[^>]*disabled[^>]*>Sync now/);   // the connection that syncs
+  expect(s.html).toContain("CONNECTOR_UNAVAILABLE");                                                    // the last error of the third connection
+  expect(s.html).toContain('name="accountId"');                                                         // two Kraken accounts in the fixture
+  expect(s.html).not.toMatch(/encrypted|PLAIN/);
+  expect(renderView(<ActivitySentence item={sampleSyncItem} display={sampleDisplay} />).html).toMatch(/Synced[\s\S]*skipped/);
+  expect(renderView(<ActivitySentence item={sampleFailedSyncItem} display={sampleDisplay} />).html).toContain("failed");
+  const d = renderView(<ActivityItemView item={sampleSyncDetail} showAll={false} onUndo={noopAction} display={sampleDisplay} />);
+  expect(d.html).toContain("Started by"); expect(d.html).not.toContain("Undo");
+  expect(count(d.html, 'data-row="skipped"')).toBe(8); expect(d.html).toContain("all=1");
+  expect(d.sections).toBeLessThanOrEqual(4);
+
+  // More exact checks than the plan's: the class of a button holds "disabled:", thus the attribute itself.
+  expect(count(s.html, 'disabled="">Sync now')).toBe(1);
+  const secretInputs = (s.html.match(/<input[^>]*>/g) ?? []).filter((i) => i.includes('type="password"'));
+  for (const input of secretInputs) { expect(input).toContain('autoComplete="off"'); expect(input).not.toMatch(/\svalue=/); }
+  expect(s.html).toContain("Give the key only the permission to query closed orders and trades. The tracker places no order.");
+  expect(s.html).not.toMatch(/<form[^>]*action=/);                                                       // the form submits with onSubmit
+  // A submit before the page is interactive is a submit of the browser. With the default method (GET), the
+  // browser puts the key and the secret in the URL: the history and the logs of the host then hold them.
+  const secretForms = s.html.split("<form").slice(1).filter((form) => form.split("</form>")[0].includes('type="password"'));
+  expect(secretForms).toHaveLength(1);
+  expect(secretForms[0].split(">")[0]).toMatch(/method="post"/i);
+  const sentence = (item: typeof sampleSyncItem) => renderView(<ActivitySentence item={item} display={sampleDisplay} />).html;
+  expect(sentence(sampleSyncItem)).toBe("Synced 3 operations from Kraken, adopted 1, skipped 2");
+  expect(sentence({ ...sampleSyncItem, data: { ...(sampleSyncItem.data as SyncRunData), adopted: 0, skippedCount: 0 } } as typeof sampleSyncItem)).toBe("Synced 3 operations from Kraken");
+  expect(sentence(sampleFailedSyncItem)).toBe("Sync with Kraken failed");
+  const connection = { accountName: "Kraken savings", platformName: "Kraken" };
+  expect(sentence({ ...sampleActivity[1], type: "CONNECTION_ADDED", data: connection })).toBe("Connected Kraken to the account Kraken savings");
+  expect(sentence({ ...sampleActivity[1], type: "CONNECTION_REMOVED", data: connection })).toBe("Removed the connection to Kraken");
+  expect(d.html).not.toContain("Different currency");                                                   // rows 9 and 10 are behind See all
+  const all = renderView(<ActivityItemView item={sampleSyncDetail} showAll={true} onUndo={noopAction} display={sampleDisplay} />).html;
+  expect(count(all, 'data-row="skipped"')).toBe(10); expect(all).not.toContain("all=1");
+  expect(count(all, "Different currency")).toBe(2);
+  const failed = renderView(<ActivityItemView item={{ ...sampleSyncDetail, ...sampleFailedSyncItem, canUndo: false, operations: [], toolCalls: [] } as typeof sampleSyncDetail}
+    showAll={false} onUndo={noopAction} display={sampleDisplay} />).html;
+  expect(failed).toContain("Started by the schedule"); expect(failed).toContain("Kraken did not answer. Try again later.");
+  expect(d.html).toContain("Started by You");
+  const byAgent = { ...sampleSyncDetail, data: { ...(sampleSyncDetail.data as SyncRunData), startedBy: "CLA" } } as typeof sampleSyncDetail;
+  expect(renderView(<ActivityItemView item={byAgent} showAll={false} onUndo={noopAction} display={sampleDisplay} />).html).toMatch(/Started by <span[^>]*text-agent[^>]*><span aria-hidden="true">◆<\/span>CLA<\/span>/);
 });
 
 test("no view imports an action", () => {

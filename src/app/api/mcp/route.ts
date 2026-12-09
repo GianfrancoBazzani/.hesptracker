@@ -6,7 +6,7 @@ import { APIError } from "better-auth/api";
 import { checkAgentAccess, checkRateLimit, CoreError, type Deps } from "@/core";
 import { MCP_RATE_WINDOW_MS } from "@/core/limits";
 import { auth, MCP_RESOURCE } from "@/lib/auth";
-import { getDeps } from "@/lib/deps";
+import { getSyncDeps } from "@/lib/sync-deps";
 import { buildServer, type Claims } from "@/mcp/server";
 
 // The MCP server. Each request gets a new server for the user and the client of its token.
@@ -17,7 +17,7 @@ const mcpHandler = createMcpHandler(({ authInfo }) => {
   const requestId = authInfo?.extra?.requestId;
   if (!authInfo || typeof userId !== "string" || typeof requestId !== "string")
     throw new Error("The MCP request has no verified token.");
-  return buildServer(getDeps(requestId), { userId, clientId: authInfo.clientId });
+  return buildServer(getSyncDeps(requestId), { userId, clientId: authInfo.clientId });
 });
 
 // requireMcpAuth verifies the access token: signature, issuer, audience (this resource), and expiry.
@@ -34,7 +34,7 @@ const handle = requireMcpAuth(
       return jsonRpcError(400, "INVALID_REQUEST: A JSON-RPC batch is not accepted. Send one message in each request.", {}, -32600);
     // One request id for the log lines of this HTTP request.
     const requestId = randomUUID();
-    const refused = await guard(request, getDeps(requestId), { userId: claims.sub, clientId: claims.azp });
+    const refused = await guard(request, getSyncDeps(requestId), { userId: claims.sub, clientId: claims.azp });
     if (refused) return refused;
     const authInfo: AuthInfo = {
       token: request.headers.get("authorization")?.replace(/^\S+\s+/, "") ?? "",
@@ -96,6 +96,9 @@ function jsonRpcError(status: number, message: string, headers: Record<string, s
     headers: { ...headers, "Content-Type": "application/json" },
   });
 }
+
+// A sync_now call can run for SYNC_BUDGET_MS (45 seconds), within this maximum of the function.
+export const maxDuration = 60;
 
 export const POST = handle;
 export const GET = handle;

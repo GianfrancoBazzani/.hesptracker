@@ -284,3 +284,83 @@ export async function setOperationVoidedAt(
     .returning({ id: operation.id });
   return changed.length > 0;
 }
+
+// The operations of a page of the sync, by id, in the sequence of their creation (plan 3).
+export async function listOperationRowsByIds(db: Db, userId: string, operationIds: string[]): Promise<OperationRow[]> {
+  if (operationIds.length === 0) return [];
+  return selectRows(db, userId)
+    .where(and(eq(operation.userId, userId), inArray(operation.id, operationIds)))
+    .orderBy(asc(rowid));
+}
+
+// The operation of the account of the user with this external id, void or not, or null (plan 3).
+export async function findOperationByExternalId(
+  db: Db,
+  userId: string,
+  accountId: string,
+  externalId: string,
+): Promise<Pick<OperationRecord, "id" | "voidedAt"> | null> {
+  const rows = await db
+    .select({ id: operation.id, voidedAt: operation.voidedAt })
+    .from(operation)
+    .where(and(eq(operation.userId, userId), eq(operation.accountId, accountId), eq(operation.externalId, externalId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+// Sets the item of a run of the sync on each SYNC operation of the account of the user that has no
+// item (spec 8.1, step 9).
+export async function setActivityOfSyncOperations(db: Db, userId: string, accountId: string, activityId: string): Promise<void> {
+  await db
+    .update(operation)
+    .set({ activityId })
+    .where(
+      and(
+        eq(operation.userId, userId),
+        eq(operation.accountId, accountId),
+        eq(operation.origin, "SYNC"),
+        isNull(operation.activityId),
+      ),
+    );
+}
+
+// The operations of the user that the sync can adopt (spec 8.2): origin AGENT, not void, no external
+// id, with this account, asset, and type. The earliest creation first. The core compares the
+// quantity and the day.
+export async function listAdoptionCandidates(
+  db: Db,
+  userId: string,
+  key: { accountId: string; assetId: string; type: "BUY" | "SELL" },
+): Promise<Pick<OperationRecord, "id" | "quantity" | "executedAt">[]> {
+  return db
+    .select({ id: operation.id, quantity: operation.quantity, executedAt: operation.executedAt })
+    .from(operation)
+    .where(
+      and(
+        eq(operation.userId, userId),
+        eq(operation.accountId, key.accountId),
+        eq(operation.assetId, key.assetId),
+        eq(operation.type, key.type),
+        eq(operation.origin, "AGENT"),
+        isNull(operation.voidedAt),
+        isNull(operation.externalId),
+      ),
+    )
+    .orderBy(asc(operation.createdAt), asc(rowid));
+}
+
+// Sets the external id and the values of the exchange on an operation of the user that has no
+// external id (the adoption of spec 8.2). True if the row changed.
+export async function setExchangeValuesOfOperation(
+  db: Db,
+  userId: string,
+  operationId: string,
+  values: Pick<OperationRecord, "externalId" | "unitPrice" | "fee" | "executedAt">,
+): Promise<boolean> {
+  const changed = await db
+    .update(operation)
+    .set(values)
+    .where(and(eq(operation.userId, userId), eq(operation.id, operationId), isNull(operation.externalId)))
+    .returning({ id: operation.id });
+  return changed.length > 0;
+}

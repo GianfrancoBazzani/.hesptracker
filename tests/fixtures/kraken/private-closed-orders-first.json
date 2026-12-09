@@ -1,0 +1,121 @@
+{
+  "error": [],
+  "result": {
+    "closed": {
+      "OTEST6-FFFFF-FFFFFF": {
+        "status": "closed",
+        "opentm": 1795867199.2503,
+        "closetm": 1795867201.7503,
+        "vol": "0.75000000",
+        "vol_exec": "0.75000000",
+        "cost": "2325.00000",
+        "fee": "5.81250",
+        "price": "3100.00",
+        "oflags": "viqc,fciq",
+        "descr": {
+          "pair": "ETHEUR",
+          "type": "buy",
+          "ordertype": "market"
+        },
+        "trades": [
+          "TTEST6-FFFFF-FFFFF1"
+        ]
+      },
+      "OTEST5-EEEEE-EEEEEE": {
+        "status": "closed",
+        "opentm": 1795219196.0012,
+        "closetm": 1795219198.5012,
+        "vol": "0.10000000",
+        "vol_exec": "0.10000000",
+        "cost": "6500.00000",
+        "fee": "16.25000",
+        "price": "65000.0",
+        "oflags": "fciq",
+        "descr": {
+          "pair": "XBTUSD",
+          "type": "sell",
+          "ordertype": "limit"
+        },
+        "trades": [
+          "TTEST5-EEEEE-EEEEE1"
+        ]
+      },
+      "OTEST4-DDDDD-DDDDDD": {
+        "status": "closed",
+        "opentm": 1794472197.7507,
+        "closetm": 1794472200.2507,
+        "vol": "0.01000000",
+        "vol_exec": "0.01000000",
+        "cost": "620.00000",
+        "fee": "0.00002600",
+        "price": "62000.0",
+        "oflags": "fcib",
+        "descr": {
+          "pair": "XBTEUR",
+          "type": "buy",
+          "ordertype": "market"
+        },
+        "trades": [
+          "TTEST4-DDDDD-DDDDD1"
+        ]
+      },
+      "OTEST3-CCCCC-CCCCCC": {
+        "status": "canceled",
+        "opentm": 1794264423.2893,
+        "closetm": 1794264425.7893,
+        "vol": "2.00000000",
+        "vol_exec": "1.25000000",
+        "cost": "3763.00000",
+        "fee": "9.78380",
+        "price": "3010.40",
+        "oflags": "fciq",
+        "descr": {
+          "pair": "ETHEUR",
+          "type": "buy",
+          "ordertype": "limit"
+        },
+        "trades": [
+          "TTEST3-CCCCC-CCCCC1"
+        ]
+      },
+      "OTEST2-BBBBB-BBBBBB": {
+        "status": "canceled",
+        "opentm": 1793887327.9561,
+        "closetm": 1793887330.4561,
+        "vol": "1.00000000",
+        "vol_exec": "0.00000000",
+        "cost": "0.00000",
+        "fee": "0.00000",
+        "price": "0.00",
+        "oflags": "fciq",
+        "descr": {
+          "pair": "ETHEUR",
+          "type": "sell",
+          "ordertype": "limit"
+        }
+      },
+      "OTEST1-AAAAA-AAAAAA": {
+        "status": "closed",
+        "opentm": 1793610927.6234,
+        "closetm": 1793610930.1234,
+        "vol": "0.50000000",
+        "vol_exec": "0.50000000",
+        "cost": "30617.25000",
+        "fee": "48.98760",
+        "price": "61234.5",
+        "oflags": "fciq",
+        "descr": {
+          "pair": "XBTEUR",
+          "type": "buy",
+          "ordertype": "limit"
+        },
+        "trades": [
+          "TTEST1-AAAAA-AAAAA1",
+          "TTEST1-AAAAA-AAAAA2",
+          "TTEST1-AAAAA-AAAAA3"
+        ]
+      }
+    },
+    "count": 6
+  }
+}

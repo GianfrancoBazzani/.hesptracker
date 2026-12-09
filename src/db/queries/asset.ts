@@ -56,3 +56,14 @@ export async function searchCatalogue(db: Db, userId: string, text: string): Pro
     )
     .orderBy(asc(asset.symbol), asc(asset.source));
 }
+
+// The asset of the global catalogue with this source and symbol, or null. Never a MANUAL asset of a
+// user (plan 3: the sync finds the asset of an order).
+export async function findAsset(db: Db, source: AssetRow["source"], symbol: string): Promise<{ id: string } | null> {
+  const rows = await db
+    .select({ id: asset.id })
+    .from(asset)
+    .where(and(eq(asset.source, source), eq(asset.symbol, symbol), isNull(asset.ownerUserId)))
+    .limit(1);
+  return rows[0] ?? null;
+}

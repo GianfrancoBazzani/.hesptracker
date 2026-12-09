@@ -225,3 +225,9 @@ export function isFarFromMarket(unitPrice: Amount, close: Amount): boolean {
 export function farFromMarketMessage(unitPrice: Amount, close: Amount, currency: string, day: string): string {
   return `The unit price ${unitPrice} ${currency} is far from the market close ${close} ${currency} of ${day}. Check that it is the price of one unit, not the total. ${CALL_AGAIN}`;
 }
+
+// The external id of an operation of the sync: the order id of the exchange (spec 8.1, step 6). A
+// text that is not empty, or null. The pair (account, external id) makes a second sync write nothing.
+export function parseExternalId(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value : null;
+}

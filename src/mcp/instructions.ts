@@ -16,4 +16,5 @@ Rules:
 - If add_operations gives errors, nothing is written. Correct each field that an error names, then call again.
 - If add_operations gives warnings, nothing is written. Tell the user each warning before you accept it. Call again with the same operations, the same request id, and acceptWarnings true only if the user accepts.
 - Do no arithmetic. Do not calculate, estimate, or recall a quantity, a price, a value, or a total. Give the numbers of get_portfolio and list_operations as the tracker gives them.
-- To correct an operation, call void_operation on it, then add_operations with the correct operation. There is no update.`;
+- To correct an operation, call void_operation on it, then add_operations with the correct operation. There is no update.
+- The user adds an exchange key only in the Settings page of the dashboard: never ask for a key in the conversation, and if the user gives one, tell the user to add it in the Settings page.`;

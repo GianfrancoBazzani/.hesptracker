@@ -7,6 +7,7 @@ import { INSTRUCTIONS } from "@/mcp/instructions";
 import { runTool } from "@/mcp/run-tool";
 import { tools } from "@/mcp/tools";
 import { makeAccount, makeAgent, makeTestDeps, makeUser, op, type TestDeps } from "../helpers";
+import { k, makeConnection, makeSyncTestDeps, type SyncTestDeps } from "../sync-helpers";
 
 // The MCP tools, called as the route calls them: runTool with an agent actor (spec 7.4, 7.5).
 // The clock is at 2026-12-08T10:00:00Z and moves only with clock.set.
@@ -46,15 +47,17 @@ describe("the MCP tools", () => {
     return String(row.oauth_client_id);
   }
 
-  it("declares the eight tools, and no input has a user id or an agent id", () => {
+  it("declares the ten tools, and no input has a user id or an agent id", () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       "add_operations",
       "create_account",
       "get_context",
       "get_portfolio",
+      "get_sync_status",
       "list_operations",
       "restore_operation",
       "search_assets",
+      "sync_now",
       "void_operation",
     ]);
     for (const t of tools) expect(JSON.stringify(z.toJSONSchema(t.inputSchema))).not.toMatch(/userId|agentId|user_id|agent_id/);
@@ -159,5 +162,64 @@ describe("the MCP tools", () => {
     expect((await runTool(deps, otherAgent, "get_context", {})).isError).toBeUndefined(); // the limit is for each agent
     deps.clock.set("2026-12-08T10:01:01Z");
     expect((await runTool(deps, agent, "get_context", {})).isError).toBeUndefined(); // after 60 seconds
+  });
+});
+
+// The sync tools (plan 3, Task 6): an agent starts a sync and reads the state of the connections.
+// The connector is the fake connector: no test calls Kraken.
+describe("the sync tools", () => {
+  let deps: SyncTestDeps;
+  let human: Actor;
+  let agent: AgentActor;
+  let connectionId: string;
+
+  beforeEach(async () => {
+    deps = await makeSyncTestDeps();
+    const user = await makeUser(deps, { timeZone: "Europe/Madrid", baseCurrency: "EUR" });
+    human = user.human;
+    agent = await makeAgent(deps, user.userId, "TST");
+    connectionId = await makeConnection(deps, human, [k("S1", "BTC", "EUR", "BUY", "1")]);
+  });
+
+  it("declares the hints of the sync tools, and tells the agent never to ask for an exchange key", () => {
+    expect(tools.find((t) => t.name === "sync_now")?.annotations).toMatchObject({ readOnlyHint: false, openWorldHint: true });
+    expect(tools.find((t) => t.name === "get_sync_status")?.annotations).toMatchObject({ readOnlyHint: true });
+    expect(INSTRUCTIONS).toMatch(/exchange key only in the Settings page[\s\S]*never ask for a key in the conversation/);
+  });
+
+  it("starts a sync, links the call to the SYNC_RUN item, and gives a failed run as an error with its counts", async () => {
+    const status = await runTool(deps, agent, "get_sync_status", {});
+    expect(status.isError).toBeUndefined();
+    expect(status.structuredContent).toMatchObject({ connections: [{ id: connectionId, lastError: null }] });
+
+    const run = await runTool(deps, agent, "sync_now", { connectionId });
+    expect(run.isError).toBeUndefined();
+    expect(run.structuredContent).toMatchObject({ status: "DONE", written: 1 });
+    const runItem = await getActivityItem(deps, human, (run.structuredContent as { activityId: string }).activityId);
+    expect(runItem.toolCalls).toMatchObject([{ toolName: "sync_now", status: "OK" }]); // the trace of the agent
+
+    deps.connector.failOnPage(deps.connector.calls.length + 1, new Error("boom"));
+    const failedRun = await runTool(deps, agent, "sync_now", { connectionId });
+    expect(failedRun.isError).toBe(true);
+    expect(failedRun.content[0].text).toBe("INTERNAL: Something went wrong.");
+    expect(failedRun.structuredContent).toMatchObject({ status: "FAILED", written: 0, skippedCount: 0, error: { code: "INTERNAL" } });
+    const failedItem = await getActivityItem(deps, human, (failedRun.structuredContent as { activityId: string }).activityId);
+    expect(failedItem.toolCalls).toMatchObject([{ toolName: "sync_now", status: "ERROR" }]);
+    expect((await runTool(deps, agent, "get_sync_status", {})).structuredContent).toMatchObject({
+      connections: [{ id: connectionId, lastError: "INTERNAL: Something went wrong." }],
+    });
+  });
+
+  it("tells the agent the next step when the connection is absent or a sync already runs", async () => {
+    const other = await makeUser(deps, { timeZone: "Europe/Madrid", baseCurrency: "EUR" });
+    const otherUserAgent = await makeAgent(deps, other.userId, "OTH");
+    const notFound = await runTool(deps, otherUserAgent, "sync_now", { connectionId });
+    expect(notFound.isError).toBe(true);
+    expect(notFound.content[0].text).toMatch(/^NOT_FOUND: .*Call get_sync_status to get the connections\.$/);
+
+    await rawQuery(deps.db, "UPDATE exchange_connection SET locked_at = ? WHERE id = ?", [deps.now().toISOString(), connectionId]);
+    const running = await runTool(deps, agent, "sync_now", { connectionId });
+    expect(running.isError).toBe(true);
+    expect(running.content[0].text).toBe("SYNC_ALREADY_RUNNING: A sync already runs. Call get_sync_status later.");
   });
 });

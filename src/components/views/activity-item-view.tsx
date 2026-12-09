@@ -14,6 +14,14 @@ import { RelTime } from "../rel-time";
 
 const MAX = 8;
 
+// The sentence of a warning that a write accepted, from its code (spec 7.3). The message of the
+// core tells the agent what to do; this text tells the human what the agent accepted.
+function warningSentence(code: string): string {
+  if (code === "POSSIBLE_DUPLICATE") return "A possible duplicate: the same account, asset, type, and quantity on the same day.";
+  if (code === "PRICE_FAR_FROM_MARKET") return "The unit price is far from the market price of its day.";
+  return code;
+}
+
 function Args({ args }: { args: unknown }) {
   const text = JSON.stringify(args) ?? "";
   return <span className="truncate" title={text}>{text.length > 200 ? `${text.slice(0, 200)}…` : text}</span>;
@@ -26,6 +34,7 @@ export function ActivityItemView({ item, showAll, onUndo, display }: {
   const [busy, setBusy] = useState(false);
   const undone = result?.r.ok === true;
   const ops = showAll ? item.operations : item.operations.slice(0, MAX);
+  const warnings = (item.type === "OPERATIONS_ADDED" && item.data.acceptedWarnings) || [];
 
   async function undo() {
     setBusy(true);
@@ -47,6 +56,16 @@ export function ActivityItemView({ item, showAll, onUndo, display }: {
           {item.canUndo && !undone && <Button variant="text" onClick={undo} disabled={busy}>Undo</Button>}
         </div>
       </section>
+      {warnings.length > 0 && (
+        <section aria-labelledby="item-warnings" className="flex flex-col gap-2">
+          <BlockHeading id="item-warnings" title="Accepted warnings" count={warnings.length} />
+          <List label="Accepted warnings">
+            {warnings.slice(0, MAX).map((w, i) => (
+              <Row key={i} first={<span className="text-ink">{`Operation ${w.index + 1}`}</span>} second={<span>{warningSentence(w.code)}</span>} />
+            ))}
+          </List>
+        </section>
+      )}
       {item.operations.length > 0 && (
         <section aria-labelledby="item-changes" className="flex flex-col gap-2">
           <BlockHeading id="item-changes" title="Changes" count={item.operations.length}

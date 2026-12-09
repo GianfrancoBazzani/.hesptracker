@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import type { ActivityDetail } from "@/core";
 import { ConsentView } from "@/components/views/consent-view";
 import { SignInView } from "@/components/views/sign-in-view";
 import { ActivityPageView } from "@/components/views/activity-page-view";
@@ -71,6 +72,23 @@ test("Activity item: the trace, the undo, and a maximum of 8 operations", () => 
   const big = renderView(<ActivityItemView item={sampleDetailOf(12)} showAll={false} onUndo={noopAction} display={sampleDisplay} />);
   expect(count(big.html, 'data-row="operation"')).toBe(8); expect(big.html).toContain("all=1");
   expect(count(renderView(<ActivityItemView item={sampleDetailOf(12)} showAll={true} onUndo={noopAction} display={sampleDisplay} />).html, 'data-row="operation"')).toBe(12);
+});
+
+// The agent can accept a warning with no stop (spec 7.3): the item shows the human each warning that its write accepted.
+test("Activity item: the warnings that the write accepted", () => {
+  if (sampleDetail.type !== "OPERATIONS_ADDED") throw new Error("The sample item must be a write of operations.");
+  const acceptedWarnings = [
+    { index: 0, code: "PRICE_FAR_FROM_MARKET" as const, message: "text for the agent 1" },
+    { index: 2, code: "POSSIBLE_DUPLICATE" as const, message: "text for the agent 2" },
+  ];
+  const item: ActivityDetail = { ...sampleDetail, data: { ...sampleDetail.data, acceptedWarnings } };
+  const v = renderView(<ActivityItemView item={item} showAll={false} onUndo={noopAction} display={sampleDisplay} />);
+  expect(v.sections).toBeLessThanOrEqual(4);
+  expect(v.html).toContain("Accepted warnings");
+  // The operation of each warning (the index 0 is the operation 1), then its sentence.
+  expect(v.html).toMatch(/Operation 1<.*The unit price is far from the market price.*Operation 3<.*A possible duplicate/);
+  expect(v.html).not.toContain("text for the agent"); // the dashboard makes the sentence from the code
+  expect(renderView(<ActivityItemView item={sampleDetail} showAll={false} onUndo={noopAction} display={sampleDisplay} />).html).not.toContain("Accepted warnings");
 });
 
 test("Agents: one block, edit and remove, no modes and no pause", () => {

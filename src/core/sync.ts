@@ -23,7 +23,7 @@ import { adoptOperation } from "./operations/adopt";
 import { writeOperations, type Issue, type OperationInput } from "./operations/write";
 import { decryptSecret, scrub } from "./secrets";
 import type { SyncDeps } from "./sync-deps";
-import { SYNC_BUDGET_MS, SYNC_LOCK_MS, SYNC_PAGE_SIZE, isFiatCurrency } from "./sync-limits";
+import { SYNC_BUDGET_MS, SYNC_LOCK_MS, isFiatCurrency } from "./sync-limits";
 
 type SyncActor = Extract<Actor, { kind: "sync" }>;
 
@@ -122,7 +122,7 @@ export async function runSync(deps: SyncDeps, actor: SyncActor, connectionId: st
       const seen = new Set<string>();
       for (;;) {
         const startedAt = deps.now().getTime();
-        const page = await connector.getClosedOrdersAfter(credentials, cursor, SYNC_PAGE_SIZE);
+        const page = await connector.getClosedOrdersAfter(credentials, cursor);
         await syncPage(deps, actor, connection.accountId, page.orders, seen, counts);
         const moved = page.nextCursor !== null && page.nextCursor !== cursor;
         if (page.nextCursor !== null) {

@@ -70,14 +70,18 @@ async function record(dir: string): Promise<void> {
   const save = (name: string, value: unknown) => writeFileSync(join(dir, `${name}.json`), JSON.stringify(value, null, 2));
   const exchange = createKrakenExchange({ apiKey, apiSecret });
   const end = String(Math.floor(Date.now() / 1000));
-  const first = (await exchange.privatePostClosedOrders({ closetime: "close", end })) as {
-    result?: { count?: number; closed?: Record<string, { closetm: number | string }> };
+  const params = { closetime: "close", with_cursor: "true", end };
+  const first = (await exchange.privatePostClosedOrders(params)) as {
+    result?: { cursor?: { next?: string | null }; closed?: Record<string, { closetm: number }> };
   };
   save("private-closed-orders-first", first);
-  const count = Number(first.result?.count ?? 0);
-  save("private-closed-orders-offset", await exchange.privatePostClosedOrders({ closetime: "close", end, ofs: String(Math.max(1, count - 50)) }));
-  const times = Object.values(first.result?.closed ?? {}).map((o) => String(o.closetm)).sort();
-  if (times.length > 1) save("private-closed-orders-start", await exchange.privatePostClosedOrders({ closetime: "close", end, start: times[Math.floor(times.length / 2)] }));
+  const cursor = first.result?.cursor?.next;
+  if (cursor) save("private-closed-orders-next", await exchange.privatePostClosedOrders({ ...params, cursor }));
+  const times = Object.values(first.result?.closed ?? {}).map((o) => o.closetm).sort((a, b) => a - b);
+  if (times.length > 1) {
+    const start = String(Math.floor(times[Math.floor(times.length / 2)]));
+    save("private-closed-orders-start", await exchange.privatePostClosedOrders({ ...params, start }));
+  }
   const bad = createKrakenExchange({ apiKey: "INVALID-KEY", apiSecret: Buffer.from("INVALID-SECRET").toString("base64") });
   save("private-closed-orders-bad-key", await bad.privatePostClosedOrders({ closetime: "close" }).catch((e: Error) => ({ thrown: e.constructor.name })));
   console.log(`Saved the raw answers in ${dir}. Do not copy them into the repository.`);

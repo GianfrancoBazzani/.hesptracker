@@ -1,7 +1,6 @@
 import { AuthenticationError, ExchangeError, ExchangeNotAvailable, type kraken } from "ccxt";
 import { D, toAmount } from "@/core/decimal";
 import { CoreError } from "@/core/errors";
-import { SYNC_PAGE_SIZE } from "@/core/sync-limits";
 import { withRetry } from "@/providers/retry";
 import type { ClosedOrder, Credentials, ExchangeConnector } from "./exchange-connector";
 
@@ -13,7 +12,18 @@ type RawOrder = {
   status: string; closetm: number; vol_exec: string; price: string; fee: string; oflags?: string;
   descr: { pair: string; type: "buy" | "sell"; leverage?: string };
 };
-type RawPage = { closed: Record<string, RawOrder>; count: number };
+type RawPage = { closed: Record<string, RawOrder>; cursor?: { next?: string | null } | null };
+
+// The exclusive start of a window and, while it is being paged, its inclusive end and Kraken token.
+type Checkpoint = { start?: number; pending?: { end: number; token: string; latestSecond?: number } };
+
+function readCheckpoint(cursor: string | null): Checkpoint {
+  if (cursor === null) return {};
+  if (cursor.startsWith("{")) return JSON.parse(cursor) as Checkpoint;
+  // Legacy cursors held a single order's close time. Replay its whole second so that every order
+  // at the old page boundary is read, and let the core deduplicate already imported order IDs.
+  return { start: Math.floor(Number(cursor)) - 1 };
+}
 
 // The flag that the tracker cannot record: fcib, the fee is in the base currency of the pair (BTC in BTC/EUR),
 // not in the quote currency. The flag viqc (the volume of the request is in the quote currency) is
@@ -61,12 +71,12 @@ function toClosedOrder(exchange: kraken, externalId: string, raw: RawOrder): Clo
   return unsupported ? { ...order, unsupported } : order;
 }
 
-// The orders of a raw page, the oldest first. An order with no fill gives no record. The cursor is the
-// closetm of the last raw order as a decimal text, also if that order has no fill.
-function readPage(exchange: kraken, page: RawPage): { orders: ClosedOrder[]; lastCloseTime: string | null } {
-  const entries = Object.entries(page.closed ?? {}).sort(([, a], [, b]) => closeTimeOf(a).comparedTo(closeTimeOf(b)));
-  const orders = entries.filter(([, raw]) => D(raw.vol_exec).gt(0)).map(([id, raw]) => toClosedOrder(exchange, id, raw));
-  return { orders, lastCloseTime: entries.length ? String(entries[entries.length - 1][1].closetm) : null };
+// The filled orders of a raw page, the oldest first.
+function readOrders(exchange: kraken, page: RawPage): ClosedOrder[] {
+  return Object.entries(page.closed)
+    .filter(([, raw]) => D(raw.vol_exec).gt(0))
+    .sort(([, a], [, b]) => closeTimeOf(a).comparedTo(closeTimeOf(b)))
+    .map(([id, raw]) => toClosedOrder(exchange, id, raw));
 }
 
 // CCXT 4.5 does not throw for the `error` list of a Kraken answer with the status 200 (its handleErrors
@@ -102,7 +112,7 @@ export function createKrakenConnector(makeExchange: (credentials: Credentials) =
   const closedOrders = (exchange: kraken, params: Record<string, string>) =>
     withRetry(async () => {
       const response = (await exchange.privatePostClosedOrders(params)) as { result?: RawPage };
-      if (!response.result) throw new ExchangeNotAvailable("no result");
+      if (!response.result?.closed) throw new ExchangeNotAvailable("no closed orders result");
       return response.result;
     });
 
@@ -110,29 +120,40 @@ export function createKrakenConnector(makeExchange: (credentials: Credentials) =
     checkAndGetRecent(credentials, limit) {
       return withExchange(credentials, async (exchange) => {
         const page = await closedOrders(exchange, { closetime: "close" });
-        return readPage(exchange, page).orders.reverse().slice(0, limit);
+        return readOrders(exchange, page).reverse().slice(0, limit);
       });
     },
 
-    // Kraken gives the closed orders the most recent first, at most 50 for each call, with the total `count`.
-    // A page asks for the orders that closed after the cursor and before a fixed end, reads `count`, and then
-    // gets the oldest `limit` of them with `ofs = count - limit`.
-    // `start` is the whole second of the cursor: Kraken documents it as an integer, and exclusive. Thus the
-    // page also gives again the orders of that second, so that two orders with the same close time at the
-    // limit of two pages are not lost. The core ignores an external id that it already has.
-    getClosedOrdersAfter(credentials, cursor, limit) {
+    // Kraken gives up to 50 orders per page, newest pages first. Follow its token through one
+    // fixed window, then advance to the latest observed close with one second of overlap. The
+    // local clock bounds the query without advancing past any orders Kraken has yet to show.
+    getClosedOrdersAfter(credentials, cursor) {
       return withExchange(credentials, async (exchange) => {
-        const size = Math.max(1, Math.min(limit, SYNC_PAGE_SIZE));
-        const params: Record<string, string> = { closetime: "close", end: String(Math.floor(Date.now() / 1000)) };
-        if (cursor !== null) params.start = cursor.split(".")[0];
-        let page = await closedOrders(exchange, params);
-        const ofs = Math.max(0, page.count - size);
-        if (ofs > 0) {
-          page = await closedOrders(exchange, { ...params, ofs: String(ofs) });
-          if (Object.keys(page.closed ?? {}).length === 0) throw new ExchangeNotAvailable("empty page"); // else the same cursor for ever
+        const { start, pending } = readCheckpoint(cursor);
+        const end = pending?.end ?? Math.floor(Date.now() / 1000);
+        if (start !== undefined && end <= start) return { orders: [], nextCursor: cursor, hasMore: false };
+
+        const params: Record<string, string> = { closetime: "close", with_cursor: "true", end: String(end) };
+        if (start !== undefined) params.start = String(start);
+        if (pending) params.cursor = pending.token;
+        const page = await closedOrders(exchange, params);
+        let latestSecond = pending?.latestSecond;
+        for (const raw of Object.values(page.closed)) {
+          const second = Math.floor(raw.closetm);
+          if (latestSecond === undefined || second > latestSecond) latestSecond = second;
         }
-        const { orders, lastCloseTime } = readPage(exchange, page);
-        return { orders, nextCursor: lastCloseTime ?? cursor, hasMore: ofs > 0 };
+
+        const token = page.cursor?.next;
+        const orders = readOrders(exchange, page);
+        if (token) {
+          const checkpoint: Checkpoint = { start, pending: { end, token, latestSecond } };
+          return { orders, nextCursor: JSON.stringify(checkpoint), hasMore: true };
+        }
+        const confirmedStart = latestSecond === undefined ? start : Math.max(start ?? 0, latestSecond - 1);
+        const nextCursor = latestSecond !== undefined || pending
+          ? JSON.stringify({ start: confirmedStart } satisfies Checkpoint)
+          : cursor;
+        return { orders, nextCursor, hasMore: false };
       });
     },
   };

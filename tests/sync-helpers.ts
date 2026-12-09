@@ -24,7 +24,7 @@ export function k(
   return { externalId, base, quote, side, quantity, averagePrice: "100", fee: "0", closedAt };
 }
 
-// An exchange connector with no network. It gives pages of `limit` orders, the oldest first, in the
+// An exchange connector with no network. It gives pages of up to 50 orders in the
 // sequence of setOrders. Its cursor is the external id of the last order of a page.
 export class FakeConnector implements ExchangeConnector {
   // The calls of getClosedOrdersAfter.
@@ -66,7 +66,7 @@ export class FakeConnector implements ExchangeConnector {
     return [...this.orders].reverse().slice(0, limit);
   }
 
-  async getClosedOrdersAfter(_credentials: Credentials, cursor: string | null, limit: number) {
+  async getClosedOrdersAfter(_credentials: Credentials, cursor: string | null) {
     const n = ++this.pages;
     const error = this.pageErrors.get(n);
     if (error) {
@@ -74,11 +74,12 @@ export class FakeConnector implements ExchangeConnector {
       throw error;
     }
     const start = cursor === null ? 0 : this.orders.findIndex((o) => o.externalId === cursor) + 1;
-    const orders = this.orders.slice(start, start + limit);
+    const end = start + 50;
+    const orders = this.orders.slice(start, end);
     const nextCursor = orders.length ? orders[orders.length - 1].externalId : cursor;
     this.calls.push({ cursor, nextCursor });
     this.afterPage?.();
-    return { orders, nextCursor, hasMore: start + limit < this.orders.length };
+    return { orders, nextCursor, hasMore: end < this.orders.length };
   }
 }
 

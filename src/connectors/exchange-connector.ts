@@ -19,11 +19,10 @@ export type ClosedOrder = {
 export interface ExchangeConnector {
   // The most recent first. Throws CoreError CONNECTOR_AUTH if the key is not correct.
   checkAndGetRecent(credentials: Credentials, limit: number): Promise<ClosedOrder[]>;
-  // The oldest first. A call with a cursor that is not null never gives a null nextCursor.
-  // A page with no order gives the same cursor.
+  // The orders within a page are oldest first. The cursor is specific to the connector.
+  // Even a page without filled orders can advance the cursor.
   getClosedOrdersAfter(
     credentials: Credentials,
     cursor: string | null,
-    limit: number,
   ): Promise<{ orders: ClosedOrder[]; nextCursor: string | null; hasMore: boolean }>;
 }

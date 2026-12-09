@@ -21,6 +21,82 @@ Two more parts complete the product:
 
 The server makes no model call. The model is in your own agent.
 
+## Try it
+
+> **Live app:** https://hesptracker.204-168-128-106.sslip.io
+>
+> **MCP server for your agent:** `https://hesptracker.204-168-128-106.sslip.io/api/mcp`
+
+Sign in with GitHub. Only the GitHub accounts in the allowlist of the deploy can create an account.
+
+### Connect your agent
+
+.hespTracker works with different agents. It is a standard remote MCP server, with HTTP and OAuth: an MCP client that follows the MCP authorization spec can connect to it. We use these two:
+
+| Agent | How to connect |
+| --- | --- |
+| Claude Code | Run `claude mcp add --transport http hesptracker https://hesptracker.204-168-128-106.sslip.io/api/mcp`. Then run `/mcp`, select `hesptracker`, and sign in with GitHub. |
+| Claude | Open Settings, then Connectors, then Add custom connector, and paste the MCP URL. |
+
+You sign in with GitHub and select `Allow` on the Consent page. The agent never sees your password or your exchange key.
+
+You can connect more than one agent at the same time. Each one is a separate agent in the tracker:
+
+- It gets its own callsign: 3 or 4 letters made from its name. The dashboard shows the callsign as the author of each change that the agent makes.
+- It has its own limit of 60 tool calls each minute.
+- You can remove one agent on the Agents page. The others keep working.
+
+Then speak to your agent, for example: *"I bought 0.5 BTC at 40,000 euros today on Kraken"*, or *"How much is my portfolio worth?"*
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph People["Who uses it"]
+        AG["AI agents<br/>Claude Code, Claude,<br/>any MCP client"]
+        HU["You, in the browser"]
+    end
+
+    subgraph App["One Next.js app, in one Docker container"]
+        AUTH["Better Auth<br/>GitHub sign-in,<br/>OAuth for the agents"]
+        MCP["MCP server<br/>/api/mcp, 10 tools"]
+        UI["Dashboard<br/>Overview, Holdings, Activity,<br/>Agents, Settings"]
+        JOBS["Daily jobs<br/>03:00 UTC prices<br/>04:00 UTC Kraken sync"]
+        CORE["Core: all the rules<br/>checks, average cost, positions,<br/>activity record, undo"]
+        DB[("SQLite<br/>operations, activity,<br/>prices")]
+    end
+
+    subgraph Kraken["Kraken"]
+        KPUB["Public API<br/>prices"]
+        KPRIV["Private API<br/>your trades,<br/>read-only key"]
+    end
+
+    AG -- "MCP over HTTP,<br/>OAuth token" --> MCP
+    HU -- "session cookie" --> UI
+    AG -. "sign-in and consent" .-> AUTH
+    HU -. "GitHub sign-in" .-> AUTH
+    MCP --> CORE
+    UI --> CORE
+    JOBS --> CORE
+    CORE --> DB
+    CORE -- "prices" --> KPUB
+    CORE -- "closed orders" --> KPRIV
+
+    classDef agent fill:#ede9fe,stroke:#7c3aed,color:#1f1f1f
+    classDef core fill:#dbeafe,stroke:#2563eb,stroke-width:3px,color:#1f1f1f
+    classDef outside fill:#f3f4f6,stroke:#6b7280,color:#1f1f1f
+    class AG,HU agent
+    class CORE core
+    class KPUB,KPRIV outside
+```
+
+How to read it:
+
+- **Three ways in, one set of rules.** Your agent (an OAuth token), you in the browser (a session cookie), and the daily jobs of the server all call the same core. The core holds all the rules. The other parts hold none.
+- **The model interprets, the code computes.** The model is in your agent: it turns your sentence into the fields of a tool call. The core checks each field, writes the change with its author, and calculates each number that you see.
+- **Stored and calculated.** The database stores the operations, the activity record, and the prices. The positions, the totals, and the value series are calculated on each request.
+- **Kraken, read-only.** The tracker reads prices and your closed orders. It never places an order.
+
 ## Tech stack
 
 | Technology | Where it is used |

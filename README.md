@@ -21,6 +21,25 @@ Two more parts complete the product:
 
 The server makes no model call. The model is in your own agent.
 
+## Tech stack
+
+| Technology | Where it is used |
+| --- | --- |
+| [TypeScript](https://www.typescriptlang.org) | All the code: the core, the MCP server, the dashboard, the sync, and the tests. |
+| [Next.js](https://nextjs.org) 16 (App Router) and [React](https://react.dev) 19 | The one application (`src/app/`): the pages of the dashboard, the Sign-in and Consent pages, and the routes of the auth, of MCP, and of the jobs. |
+| [Tailwind CSS](https://tailwindcss.com) 4 | The styles of the dashboard (`src/app/globals.css`, `src/components/`), with the tokens of `STYLE.md`. |
+| [Better Auth](https://www.better-auth.com), with GitHub as the auth provider | The sign-in of the human (`src/lib/auth.ts`). You sign in with your GitHub account, and only a GitHub login of `GITHUB_ALLOWLIST` can register. |
+| The MCP plugin of Better Auth (`@better-auth/mcp`) | The OAuth server for the agents: the Consent page and the access token of the MCP route. Thus an agent never sees your password or your session. |
+| The [MCP](https://modelcontextprotocol.io) TypeScript SDK | The MCP server on the route `/api/mcp` (`src/mcp/`): the tools that an agent calls to read and write the portfolio. |
+| SQLite through [libSQL](https://github.com/tursodatabase/libsql) | The database: a local file in development and in Docker, or a hosted [Turso](https://turso.tech) database in the deploy. |
+| [Drizzle](https://orm.drizzle.team) | The queries and the migrations of the database (`src/db/`). |
+| [Zod](https://zod.dev) | The validation of the inputs of the MCP tools (`src/mcp/tools/`) and of the environment variables (`src/lib/env.ts`). |
+| [CCXT](https://github.com/ccxt/ccxt) | The connection to Kraken: the public prices (`src/providers/`), and your closed orders with a read-only key (`src/connectors/`). |
+| [decimal.js](https://github.com/MikeMcl/decimal.js) | The exact arithmetic of the amounts in the core (`src/core/decimal.ts`). |
+| [Vitest](https://vitest.dev) and GitHub Actions | The tests (`tests/`), and the checks of each pull request (`.github/workflows/ci.yml`). |
+| [Vercel](https://vercel.com) | The deploy, and the scheduler of the daily jobs (`vercel.json`). |
+| [Docker](https://www.docker.com) | The run of the application in one container (`Dockerfile`). |
+
 ## Reference apps
 
 - [rotki](https://github.com/rotki/rotki): open-source, self-hosted portfolio tracking, analytics, accounting and tax reporting tool that protects user privacy.
@@ -43,15 +62,6 @@ You need only [Docker](https://docs.docker.com/get-started/get-docker/) and a Gi
    ```sh
    docker run --env-file .env.local -e DATABASE_URL=file:/data/hesptracker.db -v hesptracker-data:/data -p 3000:3000 hesptracker
    ```
-
-What the container does:
-
-- At each start, it makes or updates the tables of the database, then it runs the application. The image holds no secret: the container reads `.env.local` at its start.
-- The database is a SQLite file in the Docker volume `hesptracker-data`. The data stays when you remove the container. The option `-e DATABASE_URL=...` puts the file in the volume, and takes precedence over the value of `.env.local`. For a Turso database, remove this option.
-- If a variable is absent or invalid, the pages give an error. The log of the container (`docker logs`) names the variable, but never shows its value.
-- The container has no scheduler for the daily jobs. A read of the portfolio updates the prices that are not current, and the `Sync now` button or your agent starts a sync.
-
-To develop without Docker, use the commands of [AGENTS.md](AGENTS.md).
 
 ## Team
 

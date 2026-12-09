@@ -1,4 +1,8 @@
-# hackaton-hesperides-taller-ai
+<p align="center">
+  <img src="docs/banner.svg" alt=".HESPTRACKER — Agentic-first portfolio tracker" width="100%" />
+</p>
+
+# .hesptracker
 
 Project for the Hespérides hackathon AI workshop (taller).
 
@@ -20,6 +24,61 @@ Two more parts complete the product:
 - A dashboard shows the portfolio and the author of each change: you, an agent, or the sync. You can undo a change to your operations; the undo is a new item in the record.
 
 The server makes no model call. The model is in your own agent.
+
+## Try it
+
+**Live app:** https://hesptracker.204-168-128-106.sslip.io · **MCP server:** `https://hesptracker.204-168-128-106.sslip.io/api/mcp`
+
+Connect one or more agents. Each one gets its own callsign, so the dashboard shows who changed what:
+
+- **Claude Code:** `claude mcp add --transport http hesptracker https://hesptracker.204-168-128-106.sslip.io/api/mcp`, then `/mcp` and sign in with GitHub.
+- **Claude:** Settings → Connectors → Add custom connector → paste the MCP URL.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph People["Who uses it"]
+        AG["AI agents<br/>Claude Code, Claude,<br/>other MCP clients"]
+        HU["You, in the browser"]
+    end
+
+    subgraph App["One Next.js app, in one Docker container"]
+        AUTH["Better Auth<br/>GitHub sign-in,<br/>OAuth for the agents"]
+        MCP["MCP server<br/>/api/mcp, 10 tools"]
+        UI["Dashboard<br/>Overview, Holdings, Activity,<br/>Agents, Settings"]
+        JOBS["Daily jobs<br/>03:00 UTC prices<br/>04:00 UTC Kraken sync"]
+        CORE["Core: all the rules<br/>checks, average cost, positions,<br/>activity record, undo"]
+        DB[("SQLite<br/>operations, activity,<br/>prices")]
+    end
+
+    subgraph Kraken["Kraken"]
+        KPUB["Public API<br/>prices"]
+        KPRIV["Private API<br/>your trades,<br/>read-only key"]
+    end
+
+    AG -- "MCP over HTTP,<br/>OAuth token" --> MCP
+    HU -- "session cookie" --> UI
+    AG -. "sign-in and consent" .-> AUTH
+    HU -. "GitHub sign-in" .-> AUTH
+    MCP --> CORE
+    UI --> CORE
+    JOBS --> CORE
+    CORE --> DB
+    CORE -- "prices" --> KPUB
+    CORE -- "closed orders" --> KPRIV
+    DB ~~~ KPUB
+    DB ~~~ KPRIV
+
+    classDef agent fill:#ede9fe,stroke:#7c3aed,color:#1f1f1f
+    classDef core fill:#dbeafe,stroke:#2563eb,stroke-width:3px,color:#1f1f1f
+    classDef outside fill:#f3f4f6,stroke:#6b7280,color:#1f1f1f
+    class AG,HU agent
+    class CORE core
+    class KPUB,KPRIV outside
+```
+
+The agents, the dashboard, and the daily jobs call the same core, which holds all the rules. The model only interprets; the code calculates every number.
 
 ## Tech stack
 

@@ -34,6 +34,16 @@ Connect one or more agents. Each one gets its own callsign, so the dashboard sho
 - **Claude Code:** `claude mcp add --transport http hesptracker https://hesptracker.204-168-128-106.sslip.io/api/mcp`, then `/mcp` and sign in with GitHub.
 - **Claude:** Settings → Connectors → Add custom connector → paste the MCP URL.
 
+### Skills for your agent
+
+The folder [`skills/`](skills/) holds skills for the agent that you connect. A skill is a file of instructions: it uses the MCP tools of the tracker, and it adds no code to the server.
+
+| Skill | Ask your agent |
+| --- | --- |
+| [`hesptracker-daily-research`](skills/hesptracker-daily-research/SKILL.md) | "Give me my daily research": the news of the last 48 hours about the assets that you hold, each with its source and date. The numbers come from the tracker; the briefing gives no advice to buy or sell. |
+
+To install a skill in Claude Code, copy its folder to `~/.claude/skills/`. The server makes no model call, thus it cannot send a briefing by itself: to get one each day, schedule it in your agent.
+
 ## Architecture
 
 ```mermaid

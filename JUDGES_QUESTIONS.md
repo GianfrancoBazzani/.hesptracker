@@ -66,7 +66,9 @@ Las preguntas que ya os he hecho son las del simulacro del miércoles 2 y las de
 10. A cada persona: ¿qué parte es tuya?
 
    - **Francisco Rodriguez-Carretero Roldan** (@Flamyon) TODO
-   - **Gabriel Borrego Roldán** (@Gabriel31921) TODO
+   - **Gabriel Borrego Roldán** (@Gabriel31921) — En el Plan 2 implementé el dashboard: el resumen de la cartera con su gráfico, la lista y el detalle de las posiciones y las pantallas de Actividad, Agentes y Ajustes. Las cifras las calcula el core, y el dashboard indica si falta un precio o está desactualizado. En el detalle de Actividad, el usuario puede ver quién hizo el cambio, revisar la traza de llamadas a herramientas MCP y deshacerlo. Al deshacer un cambio, queda una nueva entrada en el historial.
+
+     También implementé los componentes reutilizables y los temas claro y oscuro siguiendo `STYLE.md`. Añadí pruebas para comprobar el contraste de ambos temas y verificar que las notas del modelo se muestran como texto plano, además de incorporar `check:style` a CI. En Ajustes implementé la eliminación de la cuenta y sus datos en una sola transacción, con una prueba que comprueba que se borran los registros del usuario.
    - **Pablo Valdés** (@pvalbla) — Escribí `STYLE.md`, la guía de diseño del dashboard: los temas claro y oscuro, los tokens semánticos de color, la tipografía, el formato de los números (y cómo mostrar un valor que falta o está desactualizado), los componentes y los patrones de los agentes.
 
      En el Plan 3 implementé la conexión con Kraken: el conector de solo lectura a través de CCXT, el cifrado de la clave del exchange antes de guardarla, la sincronización (con su bloqueo, el cursor y los recuentos), la detección de la moneda base, las herramientas MCP de sincronización y el bloque Exchanges de Ajustes. Añadí las pruebas que comprueban que la clave no aparece en ningún resultado, fila guardada ni log, y que un usuario no puede ver ni usar las conexiones de otro.

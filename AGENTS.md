@@ -6,19 +6,20 @@ Rules for each AI agent, and each person, that works in this repository.
 
 | File | What it defines | When to read it |
 | --- | --- | --- |
-| `docs/superpowers/specs/2026-12-08-hesptracker-core-design.md` (the spec) | The pages, the data, the agents, the MCP tools, the sync, the security, and the tests | Before you write or change code |
+| This file | Current product scope, architecture, development rules, and commands | Before you write or change code |
+| [Archived core design](https://github.com/GianfrancoBazzani/.hesptracker/blob/25e93b74b4d60a1920cc3e01a79bfff00dd256c6/docs/superpowers/specs/2026-12-08-hesptracker-core-design.md) (the historical spec) | The original product decisions and the numbered sections referenced here and in the code | Before changing a behavior described in the design |
 | `STYLE.md` | The look of the dashboard: the tokens, the components, and the rules | Before you write or change UI code |
 | `JUDGES_QUESTIONS.md` | The questions that the judges ask each team member | Before you finish a change |
 
 If the files disagree:
 
-- If this file and the spec disagree, the spec is correct. Correct this file in the same pull request.
-- If the spec and `STYLE.md` disagree about the look, `STYLE.md` is correct.
+- Use this file and `README.md` for the current stack, deployment, and commands. The historical spec records the original design and predates later changes.
+- Use `STYLE.md` for the current UI.
 
 Each decision in the spec has a label:
 
 - **[Decided]** The owner of the product made this decision. Do not change it. If you think that it is wrong, stop and ask.
-- **[Proposal]** The author of the spec made this decision. You can propose a change. Change the spec in the same pull request as the code.
+- **[Proposal]** The author of the spec proposed this decision. You can propose a change. Document the accepted change in the current repository docs in the same pull request as the code.
 
 ## Project
 
@@ -28,7 +29,7 @@ Hespérides hackathon, Team 7. **.hespTracker** is an agentic-first portfolio tr
 - A sync with the exchanges brings in the trades with no work from the user. Kraken is the exchange of the first version.
 - A dashboard shows the result and the author of each change. The human can undo a change.
 
-The build has three parts, in this sequence: the core and the MCP server, the dashboard, the sync (spec, section 14). Each part has its own implementation plan.
+The build has three parts: the core and the MCP server, the dashboard, and the sync (historical spec, section 14).
 
 ## Scope of the first version
 
@@ -67,7 +68,7 @@ The product fails, even if it operates, if one of these anti-goals occurs:
 
 ## Structure of the source
 
-Part 1 of the build is built: Tasks 1 to 16 of plan 1. Part 3 is built: Tasks 1 to 8 of plan 3. Only the checks by hand on the deploy wait for the owner (spec, section 12). The lines below also say which folders plans 2 and 3 fill.
+The core, dashboard, and sync are implemented. The historical spec's section 12 records the manual deployment checks.
 
 ```
 src/

@@ -31,7 +31,7 @@ The server makes no model call. The model is in your own agent.
 | [Better Auth](https://www.better-auth.com), with GitHub as the auth provider | The sign-in of the human (`src/lib/auth.ts`). You sign in with your GitHub account, and only a GitHub login of `GITHUB_ALLOWLIST` can register. |
 | The MCP plugin of Better Auth (`@better-auth/mcp`) | The OAuth server for the agents: the Consent page and the access token of the MCP route. Thus an agent never sees your password or your session. |
 | The [MCP](https://modelcontextprotocol.io) TypeScript SDK | The MCP server on the route `/api/mcp` (`src/mcp/`): the tools that an agent calls to read and write the portfolio. |
-| SQLite through [libSQL](https://github.com/tursodatabase/libsql) | The database: a local file in development and in Docker, or a hosted [Turso](https://turso.tech) database in the deploy. |
+| SQLite through [libSQL](https://github.com/tursodatabase/libsql) | The database: a local file in development and in Docker, or a hosted [Turso](https://turso.tech) database. |
 | [Drizzle](https://orm.drizzle.team) | The queries and the migrations of the database (`src/db/`). |
 | [Zod](https://zod.dev) | The validation of the inputs of the MCP tools (`src/mcp/tools/`) and of the environment variables (`src/lib/env.ts`). |
 | [CCXT](https://github.com/ccxt/ccxt) | The connection to Kraken: the public prices (`src/providers/`), and your closed orders with a read-only key (`src/connectors/`). |

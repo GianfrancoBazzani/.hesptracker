@@ -1,6 +1,6 @@
 # The scheduler in the server: design
 
-A short design. It changes the core spec (`2026-12-08-hesptracker-core-design.md`) in sections 3, 8, 10, 11, and 12.
+A short design. It changes the core spec (`2026-12-08-hesptracker-core-design.md`) in sections 4, 5, 8, 10, 11, and 12.
 
 Each decision has a label, as in the core spec: **[Decided]** by the owner of the product, or **[Proposal]** by the author of this design.
 
@@ -52,13 +52,14 @@ All of these are **[Proposal]**.
 
 | File | Change |
 | --- | --- |
-| `src/lib/scheduler.ts` (new) | `startScheduler(jobs, log, now)`: the timers. It holds no rule of a job. It imports no part of Next.js, thus a test runs it with a fixed clock. |
+| `src/lib/scheduler.ts` (new) | `startScheduler(jobs, { now, log })`: the timers. It holds no rule of a job. It imports no part of Next.js, thus a test runs it with a fixed clock. |
 | `src/instrumentation.ts` (new) | The `register` function of Next.js, which runs one time when the server starts. On the Node.js runtime, it calls `startScheduler` with the two jobs. |
 | `vercel.json`, `src/app/api/jobs/`, `src/lib/job-auth.ts` | Removed. |
 | `CRON_SECRET` | Removed from `src/lib/env.ts`, `.env.example`, `tests/setup.ts`, the CI workflow, and the `Dockerfile`. |
 | `export const maxDuration` (the Settings page, the MCP route) | Removed. It is a setting of Vercel only. |
 | `tests/routes/access.test.ts`, `tests/lib/env.test.ts` | The cases of the job routes and of `CRON_SECRET` go. |
 | `tests/lib/scheduler.test.ts` (new) | See below. |
+| `tests/lib/instrumentation.test.ts` (new) | The wiring: the two jobs and their hours. See below. |
 | The core spec, `AGENTS.md`, `README.md` | The deploy is the Docker image. The scheduler is in the server. The job routes and their secret go. |
 
 ### The tests
@@ -67,6 +68,8 @@ One new test file, with the fake timers of Vitest. It protects the two anti-goal
 
 1. At the start, no job runs. Each job runs at its time, and again one day later.
 2. A job that throws is in the log, and the job runs again the next day.
+
+A second test file protects the wiring: the two jobs and their hours.
 
 ## Left to the builder
 

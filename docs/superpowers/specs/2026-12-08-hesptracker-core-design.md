@@ -500,7 +500,7 @@ These patterns of `STYLE.md` need functions that are not in the first version:
 | Size limits | A maximum of operations in one write, a maximum length for a note, and a maximum page size. |
 | Text from a model | Shown as plain text. |
 | Public routes | Only the sign-in page, the auth routes, and the OAuth metadata routes. |
-| Secrets | In environment variables of the host: GitHub client id and secret, Better Auth secret, database URL and token, encryption key, job secret, allowlist. The database token is not necessary for a local file. An empty allowlist lets no user register. None is in the repository. The application validates them at the start and stops with a clear message if one is absent. A `.env.example` file lists them. |
+| Secrets | In environment variables of the host: GitHub client id and secret, Better Auth secret, database URL and token, encryption key, allowlist. The database token is not necessary for a local file. An empty allowlist lets no user register. None is in the repository. The application validates them at the start and stops with a clear message if one is absent. A `.env.example` file lists them. |
 | Logs | Each log line has a request id. A log holds no secret, no token, and no exchange key. |
 | Deletion | A user can delete their user account. The deletion removes all the records of that user, which include the exchange keys and the activity. |
 | If a bot finds the link | It gets the sign-in page. The MCP route gives a 401 status without a valid token. If the allowlist does not hold the entry `*`, it stops a bot with a GitHub account. |
@@ -579,6 +579,7 @@ A lint rule makes sure that `core/` does not import from `app/`, from `component
 7. A call above the rate limit gives the correct status.
 8. A read of the portfolio updates old prices, and a past day holds the close of the provider.
 9. A real read-only Kraken key connects, and a sync writes the trades.
+10. After 03:00 UTC and 04:00 UTC, the log of the server holds one line "A job of the schedule ran." for the job `prices` and one for the job `sync`.
 
 **[Proposal]** The team also evaluates an agent by hand with a small set of sentences and their expected operations. The list of cases is left to the builder.
 

@@ -8,7 +8,7 @@ import { attempt, type ActionResult, type Display } from "../display";
 import { Field } from "../field";
 import { Notice } from "../notice";
 import { Segmented } from "../segmented";
-import { applyTheme } from "../theme-switch";
+import { applyTheme } from "../theme";
 
 type Handler = () => Promise<ActionResult<unknown> | void>;
 

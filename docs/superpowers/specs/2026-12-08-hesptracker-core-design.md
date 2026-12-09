@@ -492,7 +492,7 @@ These patterns of `STYLE.md` need functions that are not in the first version:
 |---|---|
 | Identity | GitHub OAuth through Better Auth. PKCE is mandatory for the MCP clients. |
 | Authorization of an agent | The OAuth consent of the user. The removal of an agent revokes its tokens and its consent. |
-| Who can register | **[Proposal]** An allowlist of GitHub user names in an environment variable. A user who is not in the list cannot create a user account. An empty list lets all users register. |
+| Who can register | **[Proposal]** An allowlist of GitHub user names in an environment variable. A user who is not in the list cannot create a user account. **[Decided]** An empty or absent list lets no user register, so that a forgotten variable does not open the application. The entry `*` lets all users register. |
 | Isolation | Each core function gets the actor as an argument, and each query on a user table filters on the user id. Tests make sure of this for each tool and each action. |
 | Exchange keys | Encrypted with AES-256-GCM before the write. The encryption key is in an environment variable. Each encrypted value holds the version of its key, which permits a key rotation. The encryption binds each value to its user and its connection, so that a value does not decrypt in a different record. No tool, page, log, or trace gives a key back. The form tells the user to give only the permission to read trades. |
 | Rate limits | A limit for each user and agent on the MCP route. A limit on the auth routes. The builder uses the rate limit of Better Auth where it is available. |
@@ -500,10 +500,10 @@ These patterns of `STYLE.md` need functions that are not in the first version:
 | Text from a model | Shown as plain text. |
 | Job routes | They need a secret in a header. Without it they give a 401 status. |
 | Public routes | Only the sign-in page, the auth routes, and the OAuth metadata routes. |
-| Secrets | In environment variables of the host: GitHub client id and secret, Better Auth secret, database URL and token, encryption key, job secret, allowlist. The database token is not necessary for a local file. The allowlist can be empty. None is in the repository. The application validates them at the start and stops with a clear message if one is absent. A `.env.example` file lists them. |
+| Secrets | In environment variables of the host: GitHub client id and secret, Better Auth secret, database URL and token, encryption key, job secret, allowlist. The database token is not necessary for a local file. An empty allowlist lets no user register. None is in the repository. The application validates them at the start and stops with a clear message if one is absent. A `.env.example` file lists them. |
 | Logs | Each log line has a request id. A log holds no secret, no token, and no exchange key. |
 | Deletion | A user can delete their user account. The deletion removes all the records of that user, which include the exchange keys and the activity. |
-| If a bot finds the link | It gets the sign-in page. The MCP route gives a 401 status without a valid token. If the allowlist is not empty, it stops a bot with a GitHub account. |
+| If a bot finds the link | It gets the sign-in page. The MCP route gives a 401 status without a valid token. If the allowlist does not hold the entry `*`, it stops a bot with a GitHub account. |
 
 ## 11. Tech stack
 

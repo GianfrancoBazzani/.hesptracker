@@ -75,7 +75,7 @@ The code computes. It validates each field, finds possible duplicates, writes th
 
 ### Security, in short
 
-- An allowlist of GitHub logins says who can register (`GITHUB_ALLOWLIST`; empty lets all users register).
+- An allowlist of GitHub logins says who can register (`GITHUB_ALLOWLIST`). An empty or absent list lets no user register, thus a forgotten variable does not open the application. The entry `*` lets all GitHub users register.
 - An MCP client logs in through OAuth with PKCE. The consent of the user is the authorization of the agent.
 - An MCP client identifies itself with its Client ID Metadata Document. No signed-in user can create, change, or delete an OAuth client through the `/api/auth/oauth2/*-client` endpoints (`clientPrivileges` in `src/lib/auth.ts`), thus no signed-in user can register a client through these endpoints. A metadata document can still give any name, such as "Claude Code": the name is not an identity. Thus the Consent page also shows the host of the metadata document of the client, which the client cannot choose.
 - The human can remove an agent. The removal revokes its tokens and its consent, and the MCP route refuses its token on the next call (401).
@@ -113,7 +113,7 @@ The MCP tools of the first version are built: `get_context`, `search_assets`, `c
 
 1. Install the dependencies: `pnpm install`.
 2. Make a GitHub OAuth app for the local run (GitHub > Settings > Developer settings > OAuth Apps). Homepage URL: `http://localhost:3000`. Authorization callback URL: `http://localhost:3000/api/auth/callback/github`.
-3. Copy `.env.example` to `.env.local`, and fill in each value. Each comment of the file says what the value is and how to make it. Never commit `.env.local`.
+3. Copy `.env.example` to `.env.local`, and fill in each value. Each comment of the file says what the value is and how to make it. Never commit `.env.local`. Put your GitHub login in `GITHUB_ALLOWLIST`: with an empty list, no user can register.
 4. Make the tables of the local database, and add its fixed data (the platform Kraken): `pnpm db:migrate`.
 5. Run the application: `pnpm dev`, then open `http://localhost:3000`.
 

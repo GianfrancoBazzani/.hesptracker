@@ -25,7 +25,7 @@ export { createAccount, createAccountInTx, listAccounts, type AccountView } from
 export { searchAssets, type AssetMatch } from "./assets";
 export {
   checkAgentAccess,
-  getClientName,
+  getConsentClient,
   listAgents,
   removeAgent,
   resolveAgent,

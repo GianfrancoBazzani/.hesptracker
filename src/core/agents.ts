@@ -31,9 +31,20 @@ const DEFAULT_AGENT_NAME = "Agent";
 // callsign between the read and the insert; the next try reads the records again.
 const CREATE_TRIES = 3;
 
-// The name of the OAuth client, for the Consent page, or null.
-export function getClientName(deps: Deps, clientId: string): Promise<string | null> {
-  return getOAuthClientName(deps.db, clientId);
+// The OAuth client, for the Consent page. The name is the text that the client gives about itself:
+// any client can give the name of a known agent. The origin is the identity that the client cannot
+// choose: the host of its Client ID Metadata Document (the client id is the URL of that document),
+// or the client id itself if it is not a URL.
+export async function getConsentClient(deps: Deps, clientId: string): Promise<{ name: string | null; origin: string }> {
+  return { name: await getOAuthClientName(deps.db, clientId), origin: clientOrigin(clientId) };
+}
+
+function clientOrigin(clientId: string): string {
+  try {
+    return new URL(clientId).host || clientId;
+  } catch {
+    return clientId;
+  }
 }
 
 // The check of the MCP route for each request: the token of a removed agent is refused, also if it

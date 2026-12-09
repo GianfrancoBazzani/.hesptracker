@@ -5,7 +5,7 @@ import { Notice } from "@/components/notice";
 import { ConsentView } from "@/components/views/consent-view";
 import { authClient } from "@/lib/auth-client";
 
-export function ConsentForm({ clientName }: { clientName: string | null }) {
+export function ConsentForm({ clientName, clientOrigin }: { clientName: string | null; clientOrigin: string | null }) {
   const [failure, setFailure] = useState<{ n: number; message: string } | null>(null);
 
   // On success the auth client moves the browser to the agent; a failure stays on this page.
@@ -17,7 +17,7 @@ export function ConsentForm({ clientName }: { clientName: string | null }) {
 
   return (
     <>
-      <ConsentView clientName={clientName} onAllow={() => answer(true)} onDeny={() => answer(false)} />
+      <ConsentView clientName={clientName} clientOrigin={clientOrigin} onAllow={() => answer(true)} onDeny={() => answer(false)} />
       {failure && <Notice key={failure.n} tone="down" pill="✕ Failed">{failure.message}</Notice>}
     </>
   );

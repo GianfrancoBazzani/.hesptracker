@@ -440,7 +440,7 @@ The page names of `STYLE.md` are examples. **[Proposal]** The first version has 
 | Page | Blocks, in sequence |
 |---|---|
 | Sign-in | One button: log in with GitHub. |
-| Consent | The OAuth consent of 7.2. The MCP plugin of Better Auth sends the user to this page. The name of the client, and two buttons: allow and deny. |
+| Consent | The OAuth consent of 7.2. The MCP plugin of Better Auth sends the user to this page. The name of the client, the host of its client id (the client chooses its name, but not this host), and two buttons: allow and deny. |
 | Overview | 1. The hero: the value, the change of the day, the chart with its periods, and the stats. 2. The holdings, and the five most recent activity items. |
 | Holdings | The full list of the holdings. The `See all` link of the Overview opens it. |
 | Activity | 1. The filter: `All`, `Agents`, `You`. `Agents` shows the items of the MCP clients and of the sync. 2. The activity list. 3. The ledger of operations with their origin: `◆` and the callsign for AGENT, `Broker` for SYNC, and `Manual` for MANUAL. |

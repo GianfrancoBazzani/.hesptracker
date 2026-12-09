@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Actor, ActivityType, ActivityView } from "@/core";
 import {
   checkAgentAccess,
-  getClientName,
+  getConsentClient,
   listActivity,
   listAgents,
   removeAgent,
@@ -168,8 +168,12 @@ describe("agents", () => {
     expect(await itemsOfType("AGENT_ADDED")).toHaveLength(3);
     expect((await itemsOfType("AGENT_ADDED"))[0]).toMatchObject({ actor: "AGENT", data: { callsign: "IMP", name: "Importer" } });
     expect((await listAgents(deps, human)).find((g) => g.id === a.agentId)?.removedAt).toBeNull();
-    expect(await getClientName(deps, "c1")).toBe("Claude Code");
-    expect(await getClientName(deps, "absent")).toBeNull();
+    // The Consent page: the name that the client gives, and where the client comes from. The name is
+    // not an identity: any client can give the name "Claude Code". The host of its metadata document is.
+    await seedOAuthClient(deps, "https://evil.example:8443/client.json", "Claude Code");
+    expect(await getConsentClient(deps, "https://evil.example:8443/client.json")).toEqual({ name: "Claude Code", origin: "evil.example:8443" });
+    expect(await getConsentClient(deps, "c1")).toEqual({ name: "Claude Code", origin: "c1" }); // not a URL: the id itself
+    expect(await getConsentClient(deps, "absent")).toEqual({ name: null, origin: "absent" });
   });
 
   it("keeps the agents of each user apart", async () => {

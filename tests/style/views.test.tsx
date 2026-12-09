@@ -15,10 +15,13 @@ import {
 } from "../fixtures/views";
 
 test("Sign-in and Consent: one primary button, the client name as plain text", () => {
-  for (const el of [<SignInView key="s" onSignIn={noop} />, <ConsentView key="c" clientName="Claude <b>Code</b>" onAllow={noop} onDeny={noop} />]) {
+  for (const el of [<SignInView key="s" onSignIn={noop} />, <ConsentView key="c" clientName="Claude <b>Code</b>" clientOrigin="claude.ai" onAllow={noop} onDeny={noop} />]) {
     const v = renderView(el); expect(v.sections).toBeLessThanOrEqual(4); expect(v.primaries).toBe(1);
   }
-  expect(renderView(<ConsentView clientName="Claude <b>Code</b>" onAllow={noop} onDeny={noop} />).html).toContain("Claude &lt;b&gt;Code&lt;/b&gt;");
+  const consent = renderView(<ConsentView clientName="Claude <b>Code</b>" clientOrigin="evil.example<i>" onAllow={noop} onDeny={noop} />).html;
+  expect(consent).toContain("Claude &lt;b&gt;Code&lt;/b&gt;");
+  // The page also shows where the client comes from, as plain text: the name alone is not an identity.
+  expect(consent).toContain("evil.example&lt;i&gt;");
 });
 
 test("Overview and Holdings", () => {

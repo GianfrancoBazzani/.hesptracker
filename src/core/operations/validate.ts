@@ -1,6 +1,7 @@
 // The checks of a write of operations (spec 7.3) that need no database: the format of each field,
 // the currency, the held quantity of a sale, the duplicate, and the distance from the market price.
 // write.ts reads the data that the checks need and calls them.
+import type { AssetSource } from "@/providers/price-provider";
 import { D, parseAmount, type Amount } from "../decimal";
 import type { ErrorCode } from "../errors";
 import { MAX_NOTE_LENGTH, PRICE_WARNING_RATIO } from "../limits";
@@ -15,7 +16,7 @@ export type Issue = { index: number; code: ErrorCode; message: string };
 // currency in uppercase, each amount with no trailing zeros, the time in UTC.
 export type ParsedOperation = {
   accountId: string;
-  asset: { source: "KRAKEN" | "MANUAL"; symbol: string; name: string | null; assetClass: string | null };
+  asset: { source: AssetSource; symbol: string; name: string | null; assetClass: string | null };
   type: "BUY" | "SELL";
   quantity: Amount;
   unitPrice: Amount;
@@ -56,7 +57,7 @@ export function parseOperation(
   const asset = parseAsset(input.asset);
   if (asset === null)
     invalid(
-      "The asset must have a source (KRAKEN or MANUAL) and a symbol with no space; a name and an assetClass, if present, must not be empty. Call search_assets to find the source and the symbol.",
+      "The asset must have a source (KRAKEN, YAHOO, or MANUAL) and a symbol with no space; a name and an assetClass, if present, must not be empty. Call search_assets to find the source and the symbol.",
     );
 
   const type = input.type === "BUY" || input.type === "SELL" ? input.type : null;
@@ -109,7 +110,7 @@ export function parseOperation(
 function parseAsset(value: unknown): ParsedOperation["asset"] | null {
   if (typeof value !== "object" || value === null) return null;
   const asset = value as Record<string, unknown>;
-  if (asset.source !== "KRAKEN" && asset.source !== "MANUAL") return null;
+  if (asset.source !== "KRAKEN" && asset.source !== "YAHOO" && asset.source !== "MANUAL") return null;
   if (typeof asset.symbol !== "string" || !SYMBOL_TEXT.test(asset.symbol)) return null;
   const name = optionalText(asset.name);
   const assetClass = optionalText(asset.assetClass);

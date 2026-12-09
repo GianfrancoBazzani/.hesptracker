@@ -1,6 +1,7 @@
 // The queries of the table operation. Each takes the user id, but for one query of the price job:
-// listKrakenOperationsOfAllUsers.
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+// listPricedOperationsOfAllUsers.
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import type { AssetSource, PriceSource } from "@/providers/price-provider";
 import type { Db } from "../client";
 import { account, agent, asset, operation, userSettings } from "../schema";
 
@@ -15,7 +16,7 @@ export type OperationRow = {
   id: string;
   accountId: string;
   accountName: string;
-  asset: { id: string; source: "KRAKEN" | "MANUAL"; symbol: string; name: string; assetClass: string };
+  asset: { id: string; source: AssetSource; symbol: string; name: string; assetClass: string };
   type: "BUY" | "SELL";
   quantity: string;
   unitPrice: string;
@@ -39,11 +40,16 @@ export type ActiveOperationRow = Pick<
 // An operation that is not void, with its asset, for the positions of a read.
 export type ActiveOperationWithAsset = ActiveOperationRow & { asset: AssetOfOperation };
 
-type AssetOfOperation = { id: string; source: "KRAKEN" | "MANUAL"; symbol: string; name: string; assetClass: string };
+type AssetOfOperation = { id: string; source: AssetSource; symbol: string; name: string; assetClass: string };
 
-// An operation of a KRAKEN asset that is not void, with its user, the base currency of that user,
-// and the symbol, for the price update.
-export type KrakenOperationRow = ActiveOperationRow & { userId: string; baseCurrency: string | null; symbol: string };
+// An operation of a provider-priced asset (KRAKEN, YAHOO) that is not void, with its user, the base
+// currency of that user, the provider source, and the symbol, for the price update.
+export type PricedOperationRow = ActiveOperationRow & {
+  userId: string;
+  baseCurrency: string | null;
+  source: PriceSource;
+  symbol: string;
+};
 
 // The position in the list after which the next page starts: the time and the rowid of the last row.
 export type OperationPosition = { executedAt: string; rowid: number };
@@ -161,11 +167,12 @@ export async function listOperationStatesOfItems(
     );
 }
 
-function selectKrakenOperations(db: Db) {
+function selectPricedOperations(db: Db) {
   return db
     .select({
       userId: operation.userId,
       baseCurrency: userSettings.baseCurrency,
+      source: asset.source,
       symbol: asset.symbol,
       id: operation.id,
       accountId: operation.accountId,
@@ -182,20 +189,23 @@ function selectKrakenOperations(db: Db) {
 }
 
 // THE ONE QUERY OF A USER TABLE WITHOUT A USER FILTER (plan 1, Global Constraints). The operations
-// that are not void of the KRAKEN assets of all the users, by user, then in the sequence of their
-// creation. Only refreshPrices calls it, for the price job: the job updates the prices of each asset
-// that a user holds. Never use it for a read or a write of one user: use listKrakenOperationsOfUser.
-export async function listKrakenOperationsOfAllUsers(db: Db): Promise<KrakenOperationRow[]> {
-  return selectKrakenOperations(db)
-    .where(and(eq(asset.source, "KRAKEN"), isNull(operation.voidedAt)))
+// that are not void of the provider-priced assets of all the users, by user, then in the sequence
+// of their creation. Only refreshPrices calls it, for the price job: the job updates the prices of
+// each priced asset that a user holds. Never use it for a read or a write of one user: use
+// listPricedOperationsOfUser.
+export async function listPricedOperationsOfAllUsers(db: Db): Promise<PricedOperationRow[]> {
+  const rows = await selectPricedOperations(db)
+    .where(and(ne(asset.source, "MANUAL"), isNull(operation.voidedAt)))
     .orderBy(asc(operation.userId), asc(rowid));
+  return rows as PricedOperationRow[];
 }
 
 // The same rows for one user, in the sequence of their creation.
-export async function listKrakenOperationsOfUser(db: Db, userId: string): Promise<KrakenOperationRow[]> {
-  return selectKrakenOperations(db)
-    .where(and(eq(operation.userId, userId), eq(asset.source, "KRAKEN"), isNull(operation.voidedAt)))
+export async function listPricedOperationsOfUser(db: Db, userId: string): Promise<PricedOperationRow[]> {
+  const rows = await selectPricedOperations(db)
+    .where(and(eq(operation.userId, userId), ne(asset.source, "MANUAL"), isNull(operation.voidedAt)))
     .orderBy(asc(rowid));
+  return rows as PricedOperationRow[];
 }
 
 // The operation of the user with this id, or null: an operation of a different user is null.

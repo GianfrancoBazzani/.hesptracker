@@ -5,8 +5,8 @@ import { AMOUNT_HINT, TIME_HINT, type ToolDef } from "./tool-def";
 const operation = z.object({
   accountId: z.string().describe("The id of an account of get_context."),
   asset: z.object({
-    source: z.enum(["KRAKEN", "MANUAL"]),
-    symbol: z.string().describe("The symbol of search_assets, for example BTC."),
+    source: z.enum(["KRAKEN", "YAHOO", "MANUAL"]),
+    symbol: z.string().describe("The symbol of search_assets, for example BTC (KRAKEN) or VOO (YAHOO)."),
     name: z.string().optional().describe("Required for a new MANUAL asset."),
     assetClass: z.string().optional().describe("Required for a new MANUAL asset, for example STOCK."),
   }),

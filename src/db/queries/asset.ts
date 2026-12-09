@@ -1,4 +1,5 @@
 import { and, asc, eq, isNull, ne, or, sql } from "drizzle-orm";
+import type { PriceSource } from "@/providers/price-provider";
 import type { Db } from "../client";
 import { asset } from "../schema";
 
@@ -14,7 +15,7 @@ export async function getAssetById(db: Db, id: string): Promise<AssetRow | null>
 }
 
 // The global asset of a provider with this symbol.
-export async function findProviderAsset(db: Db, source: "KRAKEN", symbol: string): Promise<AssetRow | null> {
+export async function findProviderAsset(db: Db, source: PriceSource, symbol: string): Promise<AssetRow | null> {
   const rows = await db
     .select()
     .from(asset)

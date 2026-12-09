@@ -34,7 +34,7 @@ export type DonutSlice = {
 // A weight that is absent or 0 has no slice.
 const drawn = (weight: string | null) => weight !== null && Number(weight) > 0;
 
-// The fill of slice `index`, for the weight bar of a row and for a segment of the ribbon.
+// The fill of slice `index`, for the dot and for the weight bar of a row.
 export function sliceFill(index: number): string {
   return FILLS[Math.min(index, FILLS.length - 1)];
 }
@@ -46,14 +46,13 @@ export function dotClass(index: number, weight: string | null): string {
 
 // One ring with a maximum of eight slices, from the top, clockwise. `active` is the key of the slice that
 // the pointer or the focus is on, in the ring or in the list: that slice is thicker, and the center shows
-// its label, its weight, and its value. With no active slice, the center shows `rest`.
-export function Donut({ label, slices, active = null, onActive, onSelect, rest, locale = "en-US" }: {
+// its label, its weight, and its value. With no active slice, the center is empty.
+export function Donut({ label, slices, active = null, onActive, onSelect, locale = "en-US" }: {
   label: string;                                    // the accessible name of the ring
   slices: DonutSlice[];
   active?: string | null;
   onActive?: (key: string | null) => void;
   onSelect?: (key: string) => void;
-  rest?: { count: number; caption: string };
   locale?: string;
 }) {
   const shown = slices.slice(0, MAX_SLICES);
@@ -91,18 +90,13 @@ export function Donut({ label, slices, active = null, onActive, onSelect, rest, 
       </svg>
       {/* The center is for the eye only: each row of the list gives the same text. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
-        {activeSlice ? (
+        {activeSlice && (
           <>
             <span className={`${activeSlice.mono ? "type-num-strong" : "type-button"} max-w-full truncate text-ink`}>{activeSlice.label}</span>
             <Num value={toNum(activeSlice.weight)} kind="weight" locale={locale} className="type-num-lg text-ink" />
             <Num value={toNum(activeSlice.value)} kind="money" locale={locale} className="type-num-sm text-ink-muted" />
           </>
-        ) : rest ? (
-          <>
-            <span className="type-num-lg text-ink">{rest.count}</span>
-            <span className="type-caption text-ink-muted">{rest.caption}</span>
-          </>
-        ) : null}
+        )}
       </div>
     </div>
   );

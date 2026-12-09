@@ -33,27 +33,28 @@ test("the donut has a maximum of eight slices, and no slice for a weight that is
   expect(renderToStaticMarkup(<Donut label="Chart" slices={slicesOf(["100"])} />)).not.toContain("stroke-bg-subtle");
 });
 
-test("the center shows the count at rest, and the label, the weight, and the full value of the active slice", () => {
+test("the center is empty at rest, and shows the label, the weight, and the full value of the active slice", () => {
   const slices: DonutSlice[] = [
     { key: "asset-VT", label: "VT", weight: "60", value: "600000", mono: true },
     { key: "asset-BTC", label: "BTC", weight: "40", value: "400000", mono: true },
     { key: "asset-GOLD", label: "GOLD", weight: null, value: null, mono: true },
   ];
-  const rest = { count: 3, caption: "assets" };
-  const resting = renderToStaticMarkup(<Donut label="Chart" slices={slices} rest={rest} />);
-  expect(resting).toContain(">3<"); expect(resting).toContain(">assets<"); expect(resting).not.toContain(">VT<");
+  // The center is the one element of the donut that is hidden from a screen reader.
+  const center = (html: string) => /aria-hidden="true"[^>]*>(.*)<\/div><\/div>$/.exec(html)?.[1];
+  const resting = renderToStaticMarkup(<Donut label="Chart" slices={slices} />);
+  expect(center(resting)).toBe("");                                   // no number shows two times: the heading has the count
   expect(count(resting, 'stroke-width="22"')).toBe(2);
 
-  const active = renderToStaticMarkup(<Donut label="Chart" slices={slices} active="asset-VT" rest={rest} />);
-  expect(active).toContain(">VT<"); expect(active).toContain("60.0%"); expect(active).not.toContain(">assets<");
+  const active = renderToStaticMarkup(<Donut label="Chart" slices={slices} active="asset-VT" />);
+  expect(active).toContain(">VT<"); expect(active).toContain("60.0%");
   expect(active).toContain("600,000.00");                             // the full number: no abbreviation (STYLE.md 5.4)
   // Only the active slice is thicker. Amber is not a mark of the pointer (STYLE.md 3.5).
   expect(count(active, 'stroke-width="28"')).toBe(1); expect(count(active, 'stroke-width="22"')).toBe(1);
   expect(active).not.toContain("accent");
 
-  // A row with no slice has no active state in the ring: the center stays at rest.
-  const none = renderToStaticMarkup(<Donut label="Chart" slices={slices} active="asset-GOLD" rest={rest} />);
-  expect(none).toContain(">assets<"); expect(none).not.toContain('stroke-width="28"');
+  // A row with no slice has no active state in the ring: the center stays empty.
+  const none = renderToStaticMarkup(<Donut label="Chart" slices={slices} active="asset-GOLD" />);
+  expect(center(none)).toBe(""); expect(none).not.toContain('stroke-width="28"');
 });
 
 test("the dot and the bar of a row have the fill of its slice, and a row with no slice has no dot", () => {

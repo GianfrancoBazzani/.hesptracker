@@ -31,7 +31,7 @@ function barWidth(weight: string): string {
 // its slice active, and the pointer on a slice marks its row. One state holds the key of that row, so the
 // ring, its center, and the list always agree.
 export function AllocationBlock({
-  label, column, valueColumn, items, other, showAll, stacked = false, locale, selectedKey, rest, onInspect,
+  label, column, valueColumn, items, other, showAll, stacked = false, locale, selectedKey, onInspect,
 }: {
   label: string;                                    // the accessible name of the donut
   column: string;                                   // the header of the first column
@@ -42,7 +42,6 @@ export function AllocationBlock({
   stacked?: boolean;                                // the donut above the list, for two blocks side by side
   locale: string;
   selectedKey?: string;                             // the key of the row that is selected
-  rest?: { count: number; caption: string };        // the center of the donut with no active slice
   onInspect?: (key: string) => void;
 }) {
   const [active, setActive] = useState<string | null>(null);
@@ -65,7 +64,7 @@ export function AllocationBlock({
   return (
     <div className={stacked ? "flex flex-col gap-6" : "flex flex-wrap items-center gap-8"}>
       <div className={stacked ? "flex justify-center py-2" : "py-1"}>
-        <Donut label={label} slices={slices} active={activeSlice} onActive={setActive} onSelect={onInspect} rest={rest} locale={locale} />
+        <Donut label={label} slices={slices} active={activeSlice} onActive={setActive} onSelect={onInspect} locale={locale} />
       </div>
       <div className="min-w-[260px] flex-1">
         <table className="-mx-3 w-[calc(100%+24px)] border-separate [border-spacing:0_2px]">

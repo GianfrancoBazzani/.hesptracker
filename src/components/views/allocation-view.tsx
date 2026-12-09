@@ -7,7 +7,6 @@ import { classLabel } from "../asset-class";
 import { AssetDetailModal, type AssetPreview } from "../asset-detail-modal";
 import { BlockHeading } from "../block-heading";
 import type { ActionResult, Display } from "../display";
-import { MAX_SLICES, sliceFill } from "../donut";
 import { EmptyState } from "../empty-state";
 import { Num, toNum } from "../num";
 import { Segmented } from "../segmented";
@@ -101,13 +100,6 @@ export function AllocationView({
     setInspected({ assetId: row.key, symbol: row.label, name: row.detail });
   };
 
-  // Top composition ribbon segments derived strictly from core weights (max 8 slices).
-  const ribbonRows = a.byAsset.other ? a.byAsset.rows.slice(0, MAX_SLICES - 1) : a.byAsset.rows.slice(0, MAX_SLICES);
-  const ribbonSegments = [
-    ...ribbonRows.map((r, i) => ({ key: r.key, weight: r.weight, index: i })),
-    ...(a.byAsset.other ? [{ key: "__other__", weight: a.byAsset.other.weight, index: MAX_SLICES - 1 }] : []),
-  ].filter((seg) => seg.weight !== null && Number(seg.weight) > 0);
-
   return (
     <>
       <section aria-labelledby="allocation-title" className="flex flex-col gap-6">
@@ -130,7 +122,7 @@ export function AllocationView({
           ]} />
         </div>
 
-        <div className="flex flex-col gap-5 rounded-lg bg-bg-subtle px-6 py-5">
+        <div className="rounded-lg bg-bg-subtle px-6 py-5">
           <StatRow stats={[
             {
               label: market ? "Market value" : "Invested",
@@ -145,17 +137,6 @@ export function AllocationView({
             ...(a.positions > 0 ? [{ label: "Asset classes", value: a.byClass.rows.length }] : []),
             ...(market && u ? [{ label: "No price", value: u.count }] : []),
           ]} />
-          {ribbonSegments.length > 0 && (
-            <div aria-hidden="true" className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-line">
-              {ribbonSegments.map((seg) => (
-                <div
-                  key={seg.key}
-                  className={`h-full first:rounded-l-full last:rounded-r-full ${sliceFill(seg.index)}`}
-                  style={{ width: `${Number(seg.weight)}%` }}
-                />
-              ))}
-            </div>
-          )}
         </div>
 
         {(!market || u || a.stale) && (
@@ -188,7 +169,6 @@ export function AllocationView({
               other={a.byClass.other}
               showAll={showAll}
               locale={locale}
-              rest={{ count: a.byClass.rows.length, caption: a.byClass.rows.length === 1 ? "class" : "classes" }}
             />
           )}
         </section>
@@ -205,7 +185,6 @@ export function AllocationView({
               other={a.byAsset.other}
               showAll={showAll}
               locale={locale}
-              rest={{ count: a.byAsset.rows.length, caption: a.byAsset.rows.length === 1 ? "asset" : "assets" }}
               onInspect={openAsset}
             />
           )}
@@ -224,7 +203,6 @@ export function AllocationView({
             showAll={showAll}
             locale={locale}
             selectedKey={a.scope?.accountId}
-            rest={{ count: a.byAccount.rows.length, caption: a.byAccount.rows.length === 1 ? "account" : "accounts" }}
           />
           {!market && !a.scope && (
             <p className="max-w-[68ch] text-ink-muted">

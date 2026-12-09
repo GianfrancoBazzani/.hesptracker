@@ -15,11 +15,12 @@ import type { PriceProvider } from "@/providers/price-provider";
 
 const START = "2026-12-08T10:00:00.000Z";
 
-// The names of the pairs that the fake knows at the start.
-const KNOWN_NAMES: Record<string, string> = { BTC: "Bitcoin", ETH: "Ethereum" };
+// The symbols that the fake knows at the start.
+const KNOWN_SYMBOLS = ["BTC", "ETH"];
 
 // A price provider in memory. It knows BTC and ETH in EUR and USD, each with the current price
 // "100" and no daily closes. The pairs are case-sensitive, as the core gives uppercase symbols.
+// As Kraken (R38), it searches the codes only, and the name of an asset is its code.
 export class FakePriceProvider implements PriceProvider {
   readonly source = "KRAKEN" as const;
   // Each call, as text, for example "getCurrentPrice:BTC/EUR". A call that fails is also here.
@@ -29,7 +30,7 @@ export class FakePriceProvider implements PriceProvider {
   private failure: "none" | "next" | "all" = "none";
 
   constructor(private readonly now: () => Date = () => new Date()) {
-    for (const symbol of Object.keys(KNOWN_NAMES))
+    for (const symbol of KNOWN_SYMBOLS)
       for (const currency of ["EUR", "USD"]) this.current(symbol, currency, "100");
   }
 
@@ -64,12 +65,9 @@ export class FakePriceProvider implements PriceProvider {
     for (const pair of this.prices.keys()) {
       const [symbol, quote] = pair.split("/");
       if (currency !== null && quote !== currency) continue;
-      const name = KNOWN_NAMES[symbol] ?? symbol;
-      if (symbol.toLowerCase().includes(text) || name.toLowerCase().includes(text)) symbols.add(symbol);
+      if (symbol.toLowerCase().includes(text)) symbols.add(symbol);
     }
-    return [...symbols]
-      .sort()
-      .map((symbol) => ({ symbol, name: KNOWN_NAMES[symbol] ?? symbol, assetClass: "CRYPTO" as const }));
+    return [...symbols].sort().map((symbol) => ({ symbol, name: symbol, assetClass: "CRYPTO" as const }));
   }
 
   async getCurrentPrice(symbol: string, currency: string) {

@@ -32,17 +32,37 @@ describe("the asset catalogue and the stored prices", () => {
   it("resolves a KRAKEN symbol through the catalogue first, then through the provider", async () => {
     expect(await resolveKrakenAsset(deps, "btc", "EUR")).toEqual({ id: expect.any(String) });
     expect(await rawQuery(deps.db, "SELECT source, symbol, name, asset_class, owner_user_id FROM asset")).toEqual([
-      { source: "KRAKEN", symbol: "BTC", name: "Bitcoin", asset_class: "CRYPTO", owner_user_id: null },
+      // R38: Kraken gives no full names, thus the name of a provider asset is its code.
+      { source: "KRAKEN", symbol: "BTC", name: "BTC", asset_class: "CRYPTO", owner_user_id: null },
     ]);
     expect(await resolveKrakenAsset(deps, "NOPE", "EUR")).toEqual({ code: "UNKNOWN_SYMBOL" });
 
+    // R35: an asset of the catalogue with a stored price in the currency needs no call.
+    await seedPrice(deps, { source: "KRAKEN", symbol: "BTC", currency: "EUR", date: "2026-12-01", close: "45000" });
     deps.prices.failAll();
     const calls = deps.prices.calls.length;
-    expect(await resolveKrakenAsset(deps, "BTC", "EUR")).toEqual({ id: expect.any(String) }); // in the catalogue: no call
+    expect(await resolveKrakenAsset(deps, "BTC", "EUR")).toEqual({ id: expect.any(String) }); // in the catalogue, priced in EUR: no call
     expect(deps.prices.calls.length).toBe(calls);
     // The core cannot know if the symbol is correct: an error, not UNKNOWN_SYMBOL.
     await expect(resolveKrakenAsset(deps, "ETH", "EUR")).rejects.toMatchObject({ code: "PROVIDER_UNAVAILABLE" });
     expect(await rawQuery(deps.db, "SELECT symbol FROM asset WHERE symbol = 'ETH'")).toEqual([]);
+  });
+
+  it("checks the pair of an asset of the catalogue in a currency with no stored price (R35)", async () => {
+    // A USD user writes SOL first: the fake knows only SOL/USD. The asset is now in the catalogue.
+    deps.prices.current("SOL", "USD", "150");
+    const created = await resolveKrakenAsset(deps, "SOL", "USD");
+    expect(created).toEqual({ id: expect.any(String) });
+    // In EUR the provider does not know the pair: UNKNOWN_SYMBOL, also for an asset of the catalogue.
+    expect(await resolveKrakenAsset(deps, "SOL", "EUR")).toEqual({ code: "UNKNOWN_SYMBOL" });
+    expect(deps.prices.calls).toContain("getCurrentPrice:SOL/EUR");
+    // A pair that the provider knows gives the stored asset, with no second asset.
+    deps.prices.current("SOL", "EUR", "140");
+    expect(await resolveKrakenAsset(deps, "SOL", "EUR")).toEqual(created);
+    expect(await rawQuery(deps.db, "SELECT COUNT(*) AS n FROM asset WHERE symbol = 'SOL'")).toEqual([{ n: 1 }]);
+    // With no stored price of the pair, the core cannot check it when the provider fails.
+    deps.prices.failAll();
+    await expect(resolveKrakenAsset(deps, "SOL", "EUR")).rejects.toMatchObject({ code: "PROVIDER_UNAVAILABLE" });
   });
 
   it("stores the past daily closes and the current price, and logs a failure of the provider", async () => {
@@ -104,7 +124,7 @@ describe("the asset catalogue and the stored prices", () => {
       { source: "KRAKEN", symbol: "BTC", name: "Bitcoin (catalogue)", assetClass: "CRYPTO" },
     ]);
     expect(await searchAssets(deps, userA.human, { query: "eth" })).toEqual([
-      { source: "KRAKEN", symbol: "ETH", name: "Ethereum", assetClass: "CRYPTO" },
+      { source: "KRAKEN", symbol: "ETH", name: "ETH", assetClass: "CRYPTO" }, // R38: the name is the code
     ]);
 
     // A failure of the provider gives the matches of the catalogue only.

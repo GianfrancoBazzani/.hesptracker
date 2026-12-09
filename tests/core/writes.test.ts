@@ -98,6 +98,19 @@ describe("the write path of the operations", () => {
     );
     expect((await issueOf(op({ accountId, asset: eth, type: "SELL" })))!.message).toContain("Record the missing purchase first.");
 
+    // R35: an asset of the catalogue in a currency that the provider does not quote
+    deps.prices.current("DOT", "USD", "5");
+    const usd = await makeUser(deps, { baseCurrency: "USD" });
+    const usdAgent = await makeAgent(deps, usd.userId);
+    const usdAccount = await makeAccount(deps, usd.human);
+    expect(
+      (await addOperations(deps, usdAgent, { requestId: "usd-dot", operations: [op({ accountId: usdAccount.id, asset: { source: "KRAKEN", symbol: "DOT" }, currency: "USD" })] })).status,
+    ).toBe("written");
+    expect(await issueOf(op({ accountId, quantity: "16", asset: { source: "KRAKEN", symbol: "DOT" } }))).toMatchObject({
+      code: "UNKNOWN_SYMBOL",
+      message: expect.stringContaining("DOT in EUR"),
+    });
+
     // an account of a different user does not exist for this user
     const other = await makeUser(deps);
     const otherAccount = await makeAccount(deps, other.human);
@@ -121,6 +134,56 @@ describe("the write path of the operations", () => {
     expect(
       await addOperations(deps, agent, { requestId: "r6", operations: [buySol1At("2026-11-07"), sellSol1At("2026-11-06")] }),
     ).toMatchObject({ status: "rejected", errors: [{ index: 1, code: "SELL_EXCEEDS_HOLDING" }] });
+  });
+
+  // By hand: BUY 1 ETH on 11-01 and SELL 1 ETH on 11-20 are stored. A new SELL 1 on 11-10 has 1 ETH at
+  // its own time, but then the stored sale of 11-20 has 0 ETH. This is the mistake of a wrong date, or
+  // of a sale that the agent records twice (spec 6.6).
+  it("refuses a backdated sale that leaves a later stored sale with less than its quantity", async () => {
+    await write(op({ accountId, asset: eth, quantity: "1", executedAt: "2026-11-01T10:00:00Z" }));
+    await write(op({ accountId, asset: eth, type: "SELL", quantity: "1", executedAt: "2026-11-20T10:00:00Z" }));
+    const backdated = op({ accountId, asset: eth, type: "SELL", quantity: "1", executedAt: "2026-11-10T10:00:00Z" });
+    expect(await tryWrite(backdated)).toMatchObject({ status: "rejected", errors: [{ index: 0, code: "SELL_EXCEEDS_HOLDING" }] });
+    // With a purchase of 1 ETH on 11-05 in the same call, the two sales have their quantity.
+    const withPurchase = await tryWrite(backdated, op({ accountId, asset: eth, quantity: "1", executedAt: "2026-11-05T10:00:00Z" }));
+    expect(withPurchase.status).toBe("written");
+  });
+
+  // A request id is for one write. A new write with a used request id must not get the result of the
+  // old write as its own: the agent then tells the user that the tracker recorded it.
+  it("refuses a used request id with different operations, and gives the first result to the same operations", async () => {
+    const first = await addOperations(deps, agent, { requestId: "same", operations: [op({ accountId, quantity: "21" })] });
+    expect(first.status).toBe("written");
+    const different = await addOperations(deps, agent, { requestId: "same", operations: [op({ accountId, asset: eth, quantity: "22" })] });
+    expect(different).toMatchObject({ status: "rejected", errors: [{ index: -1, code: "REQUEST_ID_REUSED" }] });
+    expect(await countOperations({ quantity: "22" })).toBe(0);
+    const more = await addOperations(deps, agent, {
+      requestId: "same",
+      operations: [op({ accountId, quantity: "21" }), op({ accountId, asset: eth, quantity: "22" })],
+    });
+    expect(more).toMatchObject({ status: "rejected", errors: [{ index: -1, code: "REQUEST_ID_REUSED" }] });
+    // The same operation with a different form of the amount and of the time is a repeat: 10:00Z is 11:00+01:00.
+    const repeat = await addOperations(deps, agent, {
+      requestId: "same",
+      operations: [op({ accountId, quantity: "21.0", executedAt: "2026-12-01T11:00:00+01:00" })],
+    });
+    expect(repeat).toEqual(first);
+    expect(await countOperationsOfRequest("same")).toBe(1);
+  });
+
+  // The human sees in the item that the agent wrote in spite of a warning (spec 7.3, 7.5).
+  it("records the warnings that a call accepted in its activity item", async () => {
+    await seedPrice(deps, { source: "KRAKEN", symbol: "BTC", currency: "EUR", date: "2026-11-10", close: "50000" });
+    const cheap = op({ accountId, unitPrice: "500", executedAt: "2026-11-10T10:00:00Z" });
+    const accepted = await addOperations(deps, agent, { requestId: "w1", operations: [cheap], acceptWarnings: true });
+    if (accepted.status !== "written") throw new Error(`The write gave ${JSON.stringify(accepted)}`);
+    expect((await getActivityItem(deps, human, accepted.activityId)).data).toMatchObject({
+      acceptedWarnings: [{ index: 0, code: "PRICE_FAR_FROM_MARKET" }],
+    });
+    // A write with no warning records none, also with acceptWarnings.
+    const plain = await addOperations(deps, agent, { requestId: "w2", operations: [op({ accountId, quantity: "23" })], acceptWarnings: true });
+    if (plain.status !== "written") throw new Error(`The write gave ${JSON.stringify(plain)}`);
+    expect((await getActivityItem(deps, human, plain.activityId)).data).not.toHaveProperty("acceptedWarnings");
   });
 
   it("writes all the operations or none", async () => {
@@ -167,6 +230,30 @@ describe("the write path of the operations", () => {
     expect(await countOperationsOfRequest("r9")).toBe(1);
   });
 
+  it("gets the close of each day of the call before the price check, also in a gap of the stored prices (R34)", async () => {
+    // An older close is stored, and none for the day of the operation: the provider has that day.
+    await seedPrice(deps, { source: "KRAKEN", symbol: "BTC", currency: "EUR", date: "2026-06-01", close: "60000" });
+    deps.prices.daily("BTC", "EUR", { "2026-12-01": "80000" });
+    // 800000 is 10 times the close 80000 of 2026-12-01: the total entered as the unit price
+    expect(await issueOf(op({ accountId, quantity: "17", unitPrice: "800000", executedAt: "2026-12-01T10:00:00Z" }))).toMatchObject({
+      code: "PRICE_FAR_FROM_MARKET",
+      message: expect.stringContaining("80000 EUR of 2026-12-01"),
+    });
+    expect(deps.prices.calls).toContain("getDailyPrices:BTC/EUR:2026-12-01");
+
+    // A call with an older operation and one of the current day: the current day gets its price too.
+    deps.prices.daily("ETH", "EUR", { "2026-12-03": "100" });
+    expect(
+      await addOperations(deps, agent, {
+        requestId: "mixed-days",
+        operations: [
+          op({ accountId, asset: eth, quantity: "2", unitPrice: "100", executedAt: "2026-12-03T10:00:00Z" }),
+          op({ accountId, asset: eth, quantity: "3", unitPrice: "1", executedAt: "2026-12-08T09:00:00Z" }), // the fake gives 100 now
+        ],
+      }),
+    ).toMatchObject({ status: "warnings", warnings: [{ index: 1, code: "PRICE_FAR_FROM_MARKET" }] });
+  });
+
   // The next call of getDailyPrices waits until release(); `reached` resolves when it starts.
   function holdNextDailyPrices() {
     const original = deps.prices.getDailyPrices.bind(deps.prices);
@@ -211,6 +298,53 @@ describe("the write path of the operations", () => {
     expect(await countOperationsOfRequest("r11")).toBe(1);
   });
 
+  it("checks the base currency again in the transaction of the write (R31, F0)", async () => {
+    // The first write of the user waits on the provider; the human sets USD in that time.
+    const hold = holdNextDailyPrices();
+    const first = addOperations(deps, agent, { requestId: "first-eur", operations: [op({ accountId, quantity: "18" })] });
+    await hold.started;
+    expect(await updateSettings(deps, human, { baseCurrency: "USD" })).toMatchObject({ baseCurrency: "USD", baseCurrencyLocked: false });
+    hold.release();
+    expect(await first).toMatchObject({ status: "rejected", errors: [{ index: 0, code: "CURRENCY_MISMATCH" }] });
+    expect(await countOperations({ quantity: "18" })).toBe(0);
+    expect(await getSettings(deps, human)).toMatchObject({ baseCurrency: "USD", baseCurrencyLocked: false });
+  });
+
+  it("runs the checks and the write of parallel calls one after the other (R31, F7)", async () => {
+    // (1) Two first writes in different currencies: one writes, the other is a currency error.
+    const [a, b] = await Promise.all([
+      addOperations(deps, agent, { requestId: "par-eur", operations: [op({ accountId, quantity: "19" })] }),
+      addOperations(deps, agent, { requestId: "par-usd", operations: [op({ accountId, asset: eth, quantity: "19", currency: "USD" })] }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual(["rejected", "written"]);
+    expect(a.status === "rejected" ? a : b).toMatchObject({ errors: [{ index: 0, code: "CURRENCY_MISMATCH" }] });
+    const currencies = await rawQuery(deps.db, "SELECT DISTINCT currency FROM operation WHERE user_id = ?", [userId]);
+    expect(currencies).toEqual([{ currency: (await getSettings(deps, human)).baseCurrency }]);
+    const base = currencies[0].currency as string;
+
+    // (2) The user holds 1 BTC: two parallel sales of 1 cannot both pass the held quantity.
+    await write(op({ accountId, quantity: "1", currency: base, executedAt: "2026-11-25T10:00:00Z" }));
+    const sale = (requestId: string) =>
+      addOperations(deps, agent, {
+        requestId,
+        operations: [op({ accountId, type: "SELL", quantity: "1", currency: base, executedAt: "2026-11-26T10:00:00Z" })],
+      });
+    const sales = await Promise.all([sale("sell-a"), sale("sell-b")]);
+    expect(sales.map((s) => s.status).sort()).toEqual(["rejected", "written"]);
+    expect(sales.find((s) => s.status === "rejected")).toMatchObject({ errors: [{ index: 0, code: "SELL_EXCEEDS_HOLDING" }] });
+
+    // (3) Two identical purchases in parallel: the second one sees the first one.
+    const buy = (requestId: string) =>
+      addOperations(deps, agent, {
+        requestId,
+        operations: [op({ accountId, quantity: "20", currency: base, executedAt: "2026-11-27T10:00:00Z" })],
+      });
+    const buys = await Promise.all([buy("dup-a"), buy("dup-b")]);
+    expect(buys.map((s) => s.status).sort()).toEqual(["warnings", "written"]);
+    expect(buys.find((s) => s.status === "warnings")).toMatchObject({ warnings: [{ index: 0, code: "POSSIBLE_DUPLICATE" }] });
+    expect(await countOperations({ quantity: "20" })).toBe(1);
+  });
+
   it("finds a duplicate on the same day of the time zone of the user", async () => {
     // Europe/Madrid is UTC+1 in December
     await write(op({ accountId, quantity: "9", executedAt: "2026-12-07T23:30:00+01:00" }));
@@ -243,6 +377,18 @@ describe("the write path of the operations", () => {
     expect((await write(op({ accountId, quantity: "11", asset: { source: "KRAKEN", symbol: "btc" } }))).operations[0].asset.symbol).toBe(
       "BTC",
     );
+  });
+
+  it("refuses an executedAt before 1970-01-01T00:00:00Z (R37)", async () => {
+    // Year 0000 with a positive offset is a negative ISO year in UTC; a typo year is a valid date.
+    for (const executedAt of ["0000-01-01T00:30:00+01:00", "0026-12-01T10:00:00Z", "1969-12-31T23:59:59.999Z", "1970-01-01T00:30:00+01:00"]) {
+      const issue = await issueOf(op({ accountId, quantity: "21", executedAt }));
+      expect(issue).toMatchObject({ code: "INVALID_FIELD" });
+      expect(issue!.message).toContain("1970-01-01T00:00:00Z");
+    }
+    expect(await countOperations({ quantity: "21" })).toBe(0);
+    // the floor itself is a valid time
+    expect((await tryWrite(op({ accountId, quantity: "21", executedAt: "1970-01-01T01:00:00+01:00" }))).status).toBe("written");
   });
 
   it("sets the base currency with the first written operation, and then locks it", async () => {

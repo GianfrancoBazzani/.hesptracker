@@ -1,16 +1,17 @@
 // The reads of the portfolio and of one position (spec 6.6, 8.3). Each number comes from the
 // operations and the stored prices on each request; no position or total is stored.
 import { listAccountRows } from "@/db/queries/account";
-import { findOperatedAsset, listActiveOperationsWithAsset, listUnreviewedAgentAssetIds } from "@/db/queries/operation";
+import { findOperatedAsset, listActiveOperationsWithAsset } from "@/db/queries/operation";
 import { getLatestPriceRow, getPriceRow } from "@/db/queries/price";
 import { getSettingsRow } from "@/db/queries/settings";
+import { listUnreviewedAgentAssetIds } from "./activity";
 import type { Actor } from "./actor";
 import { D, toAmount, type Amount, type Decimal } from "./decimal";
 import type { Deps } from "./deps";
 import { CoreError } from "./errors";
-import { PRICE_MAX_AGE_MS } from "./limits";
+import { PRICE_MAX_AGE_MS, READ_REFRESH_BUDGET_MS } from "./limits";
 import { computePositions, type PositionState } from "./positions";
-import { refreshPrices } from "./prices";
+import { refreshPricesUntil } from "./prices";
 import { dayBefore, utcDay } from "./time";
 
 type AssetView = { id: string; source: string; symbol: string; name: string; assetClass: string };
@@ -120,7 +121,7 @@ async function readPortfolio(deps: Deps, userId: string, extra: AssetView | null
 }
 
 // Calls the price update of the user once if the row of the current UTC day of one of the assets
-// is absent or older than PRICE_MAX_AGE_MS (spec 8.3).
+// is absent or older than PRICE_MAX_AGE_MS (spec 8.3), within READ_REFRESH_BUDGET_MS (R36).
 async function updateIfStale(deps: Deps, userId: string, currency: string | null, assetIds: string[]): Promise<void> {
   if (currency === null) return;
   const now = deps.now();
@@ -128,9 +129,37 @@ async function updateIfStale(deps: Deps, userId: string, currency: string | null
   for (const assetId of assetIds) {
     const row = await getPriceRow(deps.db, assetId, currency, today);
     if (row === null || now.getTime() - Date.parse(row.fetchedAt) > PRICE_MAX_AGE_MS) {
-      await refreshPrices(deps, { userId });
+      await refreshWithinBudget(deps, userId);
       return;
     }
+  }
+}
+
+// The price update of the user, stopped after READ_REFRESH_BUDGET_MS of real time (R36): a provider
+// that accepts a call and does not answer must not break the read (Review Focus 4). The pairs that
+// it did not update keep their stored prices, and the read shows them as stale. A late answer of the
+// provider writes nothing.
+async function refreshWithinBudget(deps: Deps, userId: string): Promise<void> {
+  const stop = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const budget = new Promise<"budget">((resolve) => {
+    timer = setTimeout(() => resolve("budget"), READ_REFRESH_BUDGET_MS);
+  });
+  const update = refreshPricesUntil(deps, { userId }, stop.signal).then(
+    () => "done" as const,
+    (error: unknown) => {
+      deps.log.error("The price update of a read failed; the read gives the stored prices.", { source: deps.prices.source, error });
+      return "done" as const;
+    },
+  );
+  const outcome = await Promise.race([update, budget]);
+  clearTimeout(timer);
+  if (outcome === "budget") {
+    stop.abort();
+    deps.log.error("The price update of a read passed its time budget; the read gives the stored prices.", {
+      source: deps.prices.source,
+      budgetMs: READ_REFRESH_BUDGET_MS,
+    });
   }
 }
 

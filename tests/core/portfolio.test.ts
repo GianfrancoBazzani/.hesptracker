@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addOperations,
   getContext,
@@ -6,9 +6,12 @@ import {
   getPosition,
   markActivityReviewed,
   refreshPrices,
+  restoreOperation,
+  undoActivity,
   voidOperation,
 } from "@/core";
 import type { Actor, OperationInput } from "@/core";
+import { READ_REFRESH_BUDGET_MS } from "@/core/limits";
 import { rawQuery } from "@/db/raw";
 import { makeAccount, makeAgent, makeTestDeps, makeUser, op, seedPrice, type TestDeps } from "../helpers";
 
@@ -171,6 +174,109 @@ describe("the price update and the portfolio reads", () => {
       accounts: [{ id: accountId, name: "Main", platform: { id: expect.any(String), name: "Kraken", slug: "kraken" } }],
     });
     expect((await getContext(deps, human)).callsign).toBeNull();
+  });
+
+  it("shows the provenance mark for an unreviewed void or restore of an agent (F1)", async () => {
+    const { userId, human } = await makeUser(deps);
+    const agent = await makeAgent(deps, userId);
+    const accountId = (await makeAccount(deps, human)).id;
+    const added = await write(
+      agent,
+      op({ accountId, quantity: "1", executedAt: "2026-12-01T10:00:00Z" }),
+      op({ accountId, quantity: "2", executedAt: "2026-12-02T10:00:00Z" }),
+    );
+    const btcId = added.operations[0].asset.id;
+    const first = added.operations[0].id;
+    const mark = async () => (await getPosition(deps, human, btcId)).unreviewed;
+    expect(await mark()).toBe(true); // the write of the agent
+    await markActivityReviewed(deps, human, added.activityId);
+    expect(await mark()).toBe(false);
+
+    // The agent voids the first operation: the holding changed (3 → 2), and the human did not review it.
+    const voided = await voidOperation(deps, agent, first);
+    expect(await getPosition(deps, human, btcId)).toMatchObject({ quantity: "2", unreviewed: true });
+    await markActivityReviewed(deps, human, voided.activityId);
+    expect(await mark()).toBe(false);
+
+    // The agent restores it: the restored operation is active, and its item has no review.
+    const restored = await restoreOperation(deps, agent, first);
+    expect(await getPosition(deps, human, btcId)).toMatchObject({ quantity: "3", unreviewed: true });
+    await markActivityReviewed(deps, human, restored.activityId);
+    expect(await mark()).toBe(false);
+
+    // The human undoes an unreviewed void of the agent: the change of the agent is no longer in effect.
+    const again = await voidOperation(deps, agent, first);
+    expect(await mark()).toBe(true);
+    await undoActivity(deps, human, again.activityId);
+    expect(await getPosition(deps, human, btcId)).toMatchObject({ quantity: "3", unreviewed: false });
+
+    // A void of the human, and an item of the agent whose operations the human voided, give no mark.
+    const late = await write(agent, op({ accountId, quantity: "4", executedAt: "2026-12-03T10:00:00Z" }));
+    expect(await mark()).toBe(true);
+    await voidOperation(deps, human, late.operations[0].id);
+    expect(await mark()).toBe(false);
+  });
+
+  // The update of a read has a time budget. If each read started again at the first pair, the budget
+  // would end before the later pairs, and they would never get a price of the current day. Here the
+  // price of BTC is 5 minutes old (fresh) and ETH has no price of the current day: the read asks the
+  // provider only for ETH.
+  it("skips a pair with a fresh price in the update of a read, so that each read makes progress", async () => {
+    const { human } = await makeUser(deps);
+    const accountId = (await makeAccount(deps, human)).id;
+    await write(
+      human,
+      op({ accountId, quantity: "1", executedAt: "2026-12-02T10:00:00Z" }),
+      op({ accountId, asset: { source: "KRAKEN", symbol: "ETH" }, quantity: "1", executedAt: "2026-12-02T10:00:00Z" }),
+    );
+    await seedPrice(deps, { source: "KRAKEN", symbol: "BTC", currency: "EUR", date: "2026-12-08", close: "101", fetchedAt: "2026-12-08T09:55:00.000Z" });
+    deps.prices.calls.length = 0;
+
+    const { positions } = await getPortfolio(deps, human);
+    expect(deps.prices.calls.filter((call) => call.includes("BTC/EUR"))).toEqual([]);
+    expect(deps.prices.calls).toContain("getCurrentPrice:ETH/EUR");
+    expect(positions.map((p) => [p.asset.symbol, p.price, p.priceStale]).sort()).toEqual([
+      ["BTC", "101", false], // the stored price
+      ["ETH", "100", false], // the current price of the fake
+    ]);
+
+    // The job has no budget: it updates each pair, also a fresh one.
+    deps.prices.calls.length = 0;
+    await refreshPrices(deps, {});
+    expect(deps.prices.calls).toContain("getCurrentPrice:BTC/EUR");
+  });
+
+  it("gives the stored prices when the update of a read passes its time budget (R36, F11)", async () => {
+    // The user holds 1 ETH; the close of 2026-12-07 (2400) is stored and complete, thus the update
+    // of the read asks only the current price. The provider accepts that call and does not answer.
+    const { human } = await makeUser(deps);
+    const accountId = (await makeAccount(deps, human)).id;
+    const write1 = await write(human, op({ accountId, asset: { source: "KRAKEN", symbol: "ETH" }, quantity: "1", unitPrice: "2000", executedAt: "2026-12-02T10:00:00Z" }));
+    const ethId = write1.operations[0].asset.id;
+    await seedPrice(deps, { source: "KRAKEN", symbol: "ETH", currency: "EUR", date: "2026-12-07", close: "2400" });
+    let reached!: () => void;
+    const started = new Promise<void>((resolve) => (reached = resolve));
+    let answer!: (value: { price: string; at: string }) => void;
+    deps.prices.getCurrentPrice = () => {
+      reached();
+      return new Promise((resolve) => (answer = resolve));
+    };
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const read = getPortfolio(deps, human);
+      await started;
+      await vi.advanceTimersByTimeAsync(READ_REFRESH_BUDGET_MS);
+      expect((await read).positions[0]).toMatchObject({ price: "2400", priceStale: true, priceAt: "2026-12-08T01:00:00.000Z" });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(deps.logLines.some((line) => line.includes('"level":"error"') && line.includes("budget"))).toBe(true);
+
+    // A late answer writes nothing: the update stopped at the end of the budget.
+    answer({ price: "9999", at: deps.now().toISOString() });
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
+    expect(await storedCloses(ethId, "EUR")).toEqual({ "2026-12-07": "2400" });
   });
 
   // The totals are incomplete only if a HELD position has no price. ACME (MANUAL, no price) has the

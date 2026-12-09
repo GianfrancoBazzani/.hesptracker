@@ -28,7 +28,9 @@ export function createKrakenProvider(exchange: kraken, opts: { now?: () => Date 
     source: "KRAKEN",
 
     // The base codes of the markets whose code has the query, in the currency if one is given.
-    // Kraken gives no full name of an asset: the name is the code.
+    // A code is the unified code of CCXT (BTC), or a code of Kraken for it (R38): the asset id
+    // (XXBT) and its alternative name (XBT). Kraken gives no full name of an asset: the name is
+    // the code, and a name such as "bitcoin" finds nothing.
     async searchAssets(query, currency) {
       const text = query.trim().toLowerCase();
       if (text === "") return [];
@@ -36,7 +38,7 @@ export function createKrakenProvider(exchange: kraken, opts: { now?: () => Date 
       for (const market of Object.values(await markets())) {
         if (market === undefined || !market.spot) continue;
         if (currency !== null && market.quote !== currency) continue;
-        if (market.base.toLowerCase().includes(text)) symbols.add(market.base);
+        if (codesOf(exchange, market).some((code) => code.toLowerCase().includes(text))) symbols.add(market.base);
       }
       return [...symbols].sort().map((symbol) => ({ symbol, name: symbol, assetClass: "CRYPTO" as const }));
     },
@@ -69,6 +71,16 @@ export function createKrakenProvider(exchange: kraken, opts: { now?: () => Date 
       return closes;
     },
   };
+}
+
+// The codes of the base asset of a market: the unified code, the asset id of Kraken, and the
+// alternative name of Kraken (the field altname of its asset), where CCXT gives them.
+// CCXT gives the unified code also as market.baseId; the asset id of Kraken is the id of the
+// currency (and market.info.base).
+function codesOf(exchange: kraken, market: NonNullable<Market>): string[] {
+  const currency = exchange.currencies?.[market.base];
+  const codes: unknown[] = [market.base, currency?.id, currency?.info?.altname];
+  return codes.filter((code): code is string => typeof code === "string" && code !== "");
 }
 
 // The entry of the pair in the result of a public response of Kraken.

@@ -2,7 +2,7 @@
 // listKrakenOperationsOfAllUsers.
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { Db } from "../client";
-import { account, activity, agent, asset, operation, userSettings } from "../schema";
+import { account, agent, asset, operation, userSettings } from "../schema";
 
 type OperationRecord = typeof operation.$inferSelect;
 
@@ -139,22 +139,26 @@ export async function findOperatedAsset(db: Db, userId: string, assetId: string)
   return rows[0] ?? null;
 }
 
-// The assets of the user that have the provenance mark (spec 7.5): an operation that is not void,
-// whose activity item comes from an agent and has no review time. An item of the sync has no mark.
-export async function listUnreviewedAgentAssetIds(db: Db, userId: string): Promise<string[]> {
-  const rows = await db
-    .selectDistinct({ assetId: operation.assetId })
+// The state of the operations of the user that some items name: the ids, and the operations whose
+// activity id is one of the items. For the provenance mark (spec 7.5).
+export async function listOperationStatesOfItems(
+  db: Db,
+  userId: string,
+  items: { activityIds: string[]; operationIds: string[] },
+): Promise<Pick<OperationRecord, "id" | "assetId" | "activityId" | "voidedAt">[]> {
+  if (items.activityIds.length === 0 && items.operationIds.length === 0) return [];
+  return db
+    .select({ id: operation.id, assetId: operation.assetId, activityId: operation.activityId, voidedAt: operation.voidedAt })
     .from(operation)
-    .innerJoin(activity, and(eq(activity.id, operation.activityId), eq(activity.userId, userId)))
     .where(
       and(
         eq(operation.userId, userId),
-        isNull(operation.voidedAt),
-        eq(activity.actor, "AGENT"),
-        isNull(activity.reviewedAt),
+        or(
+          items.activityIds.length > 0 ? inArray(operation.activityId, items.activityIds) : undefined,
+          items.operationIds.length > 0 ? inArray(operation.id, items.operationIds) : undefined,
+        ),
       ),
     );
-  return rows.map((row) => row.assetId);
 }
 
 function selectKrakenOperations(db: Db) {

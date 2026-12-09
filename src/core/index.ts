@@ -41,6 +41,7 @@ export {
 export { listOperations, type OperationFilter } from "./operations/read";
 export { restoreOperation, voidOperation } from "./operations/void";
 export { undoActivity } from "./operations/undo";
+export { checkRateLimit } from "./rate-limit";
 export { refreshPrices } from "./prices";
 export { getPortfolio, getPosition, type Portfolio, type PositionView } from "./portfolio";
 export { computeValueSeries, getValueSeries, type Period, type ValueSeries } from "./series";

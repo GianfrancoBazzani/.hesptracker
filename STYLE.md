@@ -447,8 +447,6 @@ A new page uses the same column and at most four blocks.
 
 | Width | Changes |
 | --- | --- |
-| Width | Changes |
-| --- | --- |
 | 1024px or more | Two blocks side by side where the page has them. The main links are in the header |
 | 640px to 1023px | Blocks stack. The stat row has 2 columns. The main links are in a bottom bar |
 | Less than 640px | The header keeps the logotype and the ask button as `◆ Ask`. The main links are in a bottom bar. Tables hide the weight column. An allocation list keeps the weight column and hides the value column |

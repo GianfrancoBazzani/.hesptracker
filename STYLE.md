@@ -120,7 +120,7 @@ Rules:
 | `bg-subtle` | `bg-bg-subtle` | `#131518` | `#EBECEE` | A row under the pointer. The track of a segmented control. A resolved proposal. Key hint chips |
 | `raised` | `bg-raised` | `#181A1F` | `#FFFFFF` | Fields. Menus, the command palette, dialogs, tooltips, notices. The active option of a segmented control. The change list inside a proposal |
 | `hover` | `bg-hover` | `#1F2228` | `#E3E4E7` | A secondary, quiet, or agent button under the pointer |
-| `selection` | `bg-selection` | `#322717` | `#F7E3C5` | Selected text. The active item of a menu or the palette |
+| `selection` | `bg-selection` | `#322717` | `#F7E3C5` | Selected text. The active item of a menu or the palette. The row of the selected account in an allocation list (section 13.3) |
 | `scrim` | `bg-scrim` | `#0B0C0E` at 72% | `#17181B` at 32% | Layer below a dialog |
 
 ### 3.3 Ink
@@ -214,6 +214,7 @@ Measured WCAG 2 ratios. Text must be 4.5:1 or more. Control borders must be 3:1 
 | `up` on `up-wash` | 8.10 | 5.29 |
 | `down` on `down-wash` | 5.99 | 5.21 |
 | `ink` on `selection` | 12.14 | 14.16 |
+| `ink-muted` on `selection` | 5.25 | 5.75 |
 | `ink` on `up-flash` | 11.94 | 12.41 |
 | `ink` on `down-flash` | 12.88 | 12.20 |
 
@@ -435,6 +436,7 @@ The page scrolls. Nothing is sticky, except a dialog and the command palette.
 | Page | Blocks, in order |
 | --- | --- |
 | Overview | Hero with chart and stats. Pending proposal. Holdings and agent activity |
+| Allocation | Title with the basis control, the total, and the notes. By asset class and by asset, side by side. By account |
 | Activity | Filters. The full activity list. The ledger |
 | Agents | The agent list. The detail of one agent opens in its own page |
 | Position | Hero for the position. Its chart. Its transactions. Agent notes about it |
@@ -447,7 +449,7 @@ A new page uses the same column and at most four blocks.
 | --- | --- |
 | 1024px or more | Two blocks side by side where the page has them |
 | 640px to 1023px | Blocks stack. The stat row has 2 columns |
-| Less than 640px | The header keeps the logotype and the ask button as `◆ Ask`. The main links move to a bottom bar. Tables hide the weight column |
+| Less than 640px | The header keeps the logotype and the ask button as `◆ Ask`. The main links move to a bottom bar. Tables hide the weight column. An allocation list keeps the weight column and hides the value column |
 
 ### 7.5 Sizes of controls
 
@@ -1338,3 +1340,4 @@ The search checks run with `pnpm check:style` (`scripts/check-style.mjs`). They 
 | 2026-12-09 | A line of code uses the full width of the column, as the fields do. Only prose has the limit of 68 characters | The owner asked for this (issue 20). The command to connect an agent broke in the middle of the host name, and the blocks of the settings had different right edges |
 | 2026-12-09 | The favicon is the emoji `📈` in an SVG file. It is the one emoji of the app | The owner asked for this (issue 21). The tab had no mark. An SVG with one character needs no image file and no icon set |
 | 2026-12-09 | One donut is permitted: the donut of the Allocation page, in eight tints of `ink` | The owner asked for charts of the allocation. A ring shows the parts of a total at one look. A hue still never shows a category: the sequence and the dots connect a row to its slice |
+| 2026-12-09 | On a phone, an allocation list hides the value column and keeps the weight column | The weight is the subject of the Allocation page |

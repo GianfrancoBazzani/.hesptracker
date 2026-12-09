@@ -39,7 +39,7 @@ test("the two themes define the same tokens and meet the contrast rules", () => 
     for (const fg of text) for (const s of surfaces) expect(contrast(theme[fg], theme[s]), `${fg} on ${s}`).toBeGreaterThanOrEqual(4.5);
     for (const s of surfaces) expect(contrast(theme["control"], theme[s]), `control on ${s}`).toBeGreaterThanOrEqual(3);
     for (const [fg, bg] of [["on-accent", "accent"], ["on-accent", "accent-hover"], ["up", "up-wash"], ["down", "down-wash"],
-      ["ink", "selection"], ["ink", "up-flash"], ["ink", "down-flash"]]) expect(contrast(theme[fg], theme[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      ["ink", "selection"], ["ink-muted", "selection"], ["ink", "up-flash"], ["ink", "down-flash"]]) expect(contrast(theme[fg], theme[bg]), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
   }
   expect(contrast(dark["ink"], dark["bg"])).toBeCloseTo(16.27, 1);
 });

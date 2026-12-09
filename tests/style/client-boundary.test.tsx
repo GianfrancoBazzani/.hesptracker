@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { expect, test } from "vitest";
 import { Hero } from "@/components/hero";
@@ -23,4 +24,11 @@ test("the server views give the client Hero no function", () => {
     expect(props).toHaveLength(1);
     for (const [key, value] of Object.entries(props[0])) expect(typeof value, key).not.toBe("function");
   }
+});
+
+// The Allocation view gives functions to the allocation block. That is correct only while the block and the
+// donut are server components.
+test("the allocation block and the donut are server components", () => {
+  for (const file of ["src/components/allocation-block.tsx", "src/components/donut.tsx"])
+    expect(readFileSync(file, "utf8"), file).not.toMatch(/^\s*["']use client["']/);
 });

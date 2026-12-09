@@ -1,10 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import type { ActivityDetail, SyncRunData } from "@/core";
+import { computeAllocation, type ActivityDetail, type AllocationInput, type Portfolio, type SyncRunData } from "@/core";
 import { ConsentView } from "@/components/views/consent-view";
 import { SignInView } from "@/components/views/sign-in-view";
 import { ActivityPageView } from "@/components/views/activity-page-view";
 import { ActivityItemView } from "@/components/views/activity-item-view";
+import { AllocationView } from "@/components/views/allocation-view";
 import { AgentsView } from "@/components/views/agents-view";
 import { PositionPageView } from "@/components/views/position-page-view";
 import { SettingsView } from "@/components/views/settings-view";
@@ -16,6 +17,7 @@ import {
   count, emptyPortfolio, emptySeries, noop, noopAction, sampleAgents, sampleDetail, sampleDetailOf, renderView, sampleActivity, sampleDisplay, samplePortfolio,
   samplePortfolioNoPrice, samplePortfolioOf, sampleManualPosition, samplePosition, sampleSettings, sampleOperations, sampleSeries,
   noopSyncAction, sampleConnections, sampleFailedSyncItem, sampleKrakenAccounts, sampleSyncDetail, sampleSyncItem,
+  positionOf, sampleAllocationAccounts, sampleAllocationPortfolio,
 } from "../fixtures/views";
 
 test("Sign-in and Consent: one primary button, the client name as plain text", () => {
@@ -168,6 +170,107 @@ test("Settings: the exchanges block, and the sync items (plan 3)", () => {
   expect(d.html).toContain("Started by You");
   const byAgent = { ...sampleSyncDetail, data: { ...(sampleSyncDetail.data as SyncRunData), startedBy: "CLA" } } as typeof sampleSyncDetail;
   expect(renderView(<ActivityItemView item={byAgent} showAll={false} onUndo={noopAction} display={sampleDisplay} />).html).toMatch(/Started by <span[^>]*text-agent[^>]*><span aria-hidden="true">◆<\/span>CLA<\/span>/);
+});
+
+// The Allocation page (allocation design, sections 6 and 8). The core makes each sample result.
+function allocationView(portfolio: Portfolio, input: AllocationInput = {}, showAll = false) {
+  return renderView(<AllocationView allocation={computeAllocation(portfolio, sampleAllocationAccounts, input)} showAll={showAll} display={sampleDisplay} />);
+}
+// The HTML of one block of the page, by the id of its heading.
+const blockOf = (html: string, id: string) => html.split("<section").find((part) => part.includes(`aria-labelledby="${id}"`)) ?? "";
+
+test("Allocation: four blocks, the basis, each list, and a name from a model as plain text", () => {
+  const v = allocationView(sampleAllocationPortfolio, { basis: "INVESTED" });
+  expect(v.sections).toBe(4); expect(v.primaries).toBe(0);
+  expect(count(v.html, "<svg")).toBe(3);
+  expect(v.html).toMatch(/aria-current="page"[^>]*>Invested</);
+  expect(v.html).toContain("This view shows the invested amount of each position, not its market value.");
+  expect(v.html).toContain("1 position has no price: GOLD.");
+  expect(v.html).toContain("An account shows its part, by quantity, of the invested amount of each asset. It is not the amount that you paid in that account.");
+  expect(v.html).not.toContain("This account shows its part");
+  expect(v.html).toContain("600.00");                                             // the total: three positions of 200
+  expect(v.html).toContain(">Invested EUR<"); expect(v.html).not.toContain(">Value EUR<");   // the header says what the amount is
+  expect(v.html).not.toContain(">No price<");
+  expect(blockOf(v.html, "by-class")).toMatch(/Crypto[\s\S]*2 positions: BTC, ETH[\s\S]*66\.7%[\s\S]*400\.00[\s\S]*ETF[\s\S]*1 position: GOLD[\s\S]*33\.3%/);
+  expect(v.html).not.toContain("CRYPTO");                                         // a class shows in sentence case
+  expect(v.html).not.toContain("Etf");                                            // but ETF stays an abbreviation
+  expect(blockOf(v.html, "by-asset")).toContain('href="/positions/asset-BTC"');
+  // Main: BTC 200 and half of ETH 100. Vault: GOLD 200. The broker account: half of ETH 100. Empty: 0.
+  expect(blockOf(v.html, "by-account")).toMatch(/Main[\s\S]*50\.0%[\s\S]*300\.00[\s\S]*Vault[\s\S]*33\.3%[\s\S]*Broker[\s\S]*16\.7%[\s\S]*Empty[\s\S]*0\.0%[\s\S]*0\.00/);
+  expect(v.html).toContain('href="/allocation?basis=INVESTED&amp;account=acc-2"');
+  expect(v.html).toContain("Broker &lt;b&gt;x&lt;/b&gt;"); expect(v.html).toContain("Gold &lt;i&gt;fund&lt;/i&gt;");
+  expect(v.html).not.toContain("<b>x</b>"); expect(v.html).not.toContain("<i>fund</i>");
+  expect(v.html).not.toContain("See all");
+});
+
+test("Allocation by market value: a position with no price is in a sentence with a link, and in no chart", () => {
+  const { html } = allocationView(sampleAllocationPortfolio, { basis: "MARKET" });
+  expect(html).toMatch(/aria-current="page"[^>]*>Market value</);
+  expect(html).toContain(">Value EUR<");
+  expect(html).toMatch(/>No price<\/dt><dd[^>]*>1<\/dd>/);                         // the gap shows next to the total
+  expect(html).toMatch(/1 position has no price and is not in this view: GOLD \(<span[^>]*>200\.00<\/span> EUR invested\)\./);
+  expect(html).toMatch(/<a[^>]*href="\/allocation\?basis=INVESTED"[^>]*>See the allocation by invested amount<\/a>/);
+  expect(html).not.toContain("This view shows the invested amount"); expect(html).not.toContain("It is not the amount that you paid");
+  expect(blockOf(html, "by-asset")).not.toContain("GOLD");
+  // Vault holds only GOLD: its weight and its value are unknown, not 0.
+  expect(blockOf(html, "by-account")).toMatch(/Main[\s\S]*75\.0%[\s\S]*450\.00[\s\S]*Broker[\s\S]*25\.0%[\s\S]*150\.00[\s\S]*Empty[\s\S]*0\.0%[\s\S]*Vault/);
+  expect(count(html, "—")).toBe(2);
+  const stale = allocationView({ ...sampleAllocationPortfolio, positions: [positionOf("BTC", { priceStale: true })] }, { basis: "MARKET" });
+  expect(stale.html).toContain("Some prices of this view are not current.");
+});
+
+test("Allocation of one account: the scope, the mark of the account, and links that keep the query", () => {
+  const { html, sections } = allocationView(sampleAllocationPortfolio, { basis: "MARKET", accountId: "acc-1" }, true);
+  expect(sections).toBe(4);
+  expect(html).toMatch(/<a[^>]*href="\/allocation\?basis=MARKET&amp;all=1"[^>]*>See all accounts<\/a>/);
+  expect(html).toContain("450.00");                                               // BTC 300 and half of ETH 150
+  expect(count(html, 'aria-current="true"')).toBe(1);
+  expect(html).toMatch(/aria-current="true"[^>]*>(?:(?!<\/tr>)[\s\S])*Main/);   // the mark is on the row of Main
+  expect(html).toContain('href="/allocation?basis=INVESTED&amp;account=acc-1&amp;all=1"');
+  expect(html).toContain('href="/allocation?basis=MARKET&amp;account=acc-3&amp;all=1"');
+  // By invested amount, the note about the part of an account is next to the total of the account, one time.
+  const invested = allocationView(sampleAllocationPortfolio, { basis: "INVESTED", accountId: "acc-1" }).html;
+  expect(invested).toContain("This account shows its part, by quantity, of the invested amount of each asset. It is not the amount that you paid in this account.");
+  expect(invested).not.toContain("An account shows its part");
+  // An account with no holding, and an account that holds only a position with no price.
+  expect(count(allocationView(sampleAllocationPortfolio, { basis: "INVESTED", accountId: "acc-4" }).html, "This account holds no position.")).toBe(2);
+  const vault = allocationView(sampleAllocationPortfolio, { basis: "MARKET", accountId: "acc-3" });
+  expect(count(vault.html, "No position of this view has a price.")).toBe(2);
+  expect(vault.sections).toBe(4); expect(count(vault.html, "<svg")).toBe(1);
+});
+
+test("Allocation: a list shows seven rows and the row Other, and See all shows each row", () => {
+  const twelve = allocationView(samplePortfolioOf(12), { basis: "MARKET" });
+  const assets = blockOf(twelve.html, "by-asset");
+  expect(count(assets, 'data-row="allocation"')).toBe(8); expect(count(assets, "data-slice")).toBe(8);
+  expect(assets).toMatch(/Other[\s\S]*5 more[\s\S]*41\.7%[\s\S]*1,500\.00/);     // 5 of 12 equal positions of 300
+  expect(assets).toMatch(/<a[^>]*href="\/allocation\?basis=MARKET&amp;all=1#by-asset"[^>]*>See all<\/a>/);
+  const all = blockOf(allocationView(samplePortfolioOf(12), { basis: "MARKET" }, true).html, "by-asset");
+  expect(count(all, 'data-row="allocation"')).toBe(12); expect(count(all, "data-slice")).toBe(8);
+  expect(all).not.toContain("5 more"); expect(all).not.toContain("See all");
+  const eight = blockOf(allocationView(samplePortfolioOf(8), { basis: "MARKET" }).html, "by-asset");
+  expect(count(eight, 'data-row="allocation"')).toBe(8); expect(eight).not.toContain("Other");
+  // Nine positions with no price: the sentence gives the count, not a list of nine symbols.
+  const nine = samplePortfolioOf(9);
+  const noPrice = allocationView({ ...nine, positions: nine.positions.map((p) => ({ ...p, price: null, marketValue: null })) }, { basis: "INVESTED" });
+  expect(noPrice.html).toContain("9 positions have no price. "); expect(noPrice.html).not.toContain("no price:");
+});
+
+test("Allocation: no position, and a position that no account holds", () => {
+  const empty = renderView(<AllocationView allocation={computeAllocation(emptyPortfolio, [], {})} showAll={false} display={sampleDisplay} />);
+  expect(empty.sections).toBe(1);
+  expect(empty.html).toContain("No positions yet"); expect(empty.html).toContain('href="/settings#connect"');
+  expect(empty.html).not.toContain("<svg"); expect(empty.html).not.toContain("Market value");
+  // A sale in an account that does not hold the asset: the position is in no account.
+  const oversold = positionOf("BTC", { byAccount: [{ accountId: "acc-1", accountName: "Main", quantity: "2.5" }, { accountId: "acc-2", accountName: "Broker", quantity: "-0.5" }] });
+  const { html } = allocationView({ ...samplePortfolio, positions: [oversold] }, { basis: "MARKET" });
+  expect(html).toContain("The tracker cannot say which account holds BTC: an account sold more than it bought.");
+  expect(html).toContain("If you moved the asset between accounts, this version cannot record that. The totals stay correct.");
+  expect(blockOf(html, "by-account")).toMatch(/Not assigned[\s\S]*100\.0%/);
+  expect(count(blockOf(html, "by-account"), "—")).toBe(4);                        // Main and the broker account: unknown, not 0
+  const ofMain = allocationView({ ...samplePortfolio, positions: [oversold] }, { basis: "MARKET", accountId: "acc-1" });
+  expect(count(ofMain.html, "No position is assigned to this account.")).toBe(2);
+  expect(html).not.toContain("account=UNASSIGNED");
 });
 
 test("no view imports an action", () => {

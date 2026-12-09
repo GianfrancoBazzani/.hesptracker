@@ -1,4 +1,5 @@
 import { Button } from "../button";
+import { Logo } from "../logo";
 
 // The name of the client comes from its registration: it is plain text, and the client chooses it.
 // The origin is the host of the metadata document of the client, which the client cannot choose:
@@ -16,7 +17,7 @@ export function ConsentView({
 }) {
   return (
     <section aria-labelledby="consent" className="flex flex-col items-start gap-6">
-      <span className="type-logo text-ink">.hespTracker</span>
+      <Logo />
       <h1 id="consent" className="type-title text-ink">Connect an agent</h1>
       <p className="max-w-[68ch] text-ink-muted">
         <span className="text-ink">{clientName ?? "An unknown agent"}</span> asks for access to your portfolio.

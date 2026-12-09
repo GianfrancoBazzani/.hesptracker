@@ -1,0 +1,659 @@
+{
+  "meta": {
+    "date": "2026-09-03T14:53:19.190Z",
+    "version": "3.65.0"
+  },
+  "accounts": [
+    {
+      "balances": [],
+      "comment": null,
+      "currency": "USD",
+      "id": "c426c8e3-1572-48ef-b919-a1c884b0db7f",
+      "name": "Interactive Brokers A",
+      "platformId": "119eb01b-e91e-4695-9219-b2c7a693dc40",
+      "tags": []
+    },
+    {
+      "balances": [
+        {
+          "date": "2025-06-17T00:00:00.000Z",
+          "value": 0
+        }
+      ],
+      "comment": null,
+      "currency": "USD",
+      "id": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "name": "Interactive Brokers B",
+      "platformId": "119eb01b-e91e-4695-9219-b2c7a693dc40",
+      "tags": []
+    },
+    {
+      "balances": [
+        {
+          "date": "2025-11-30T00:00:00.000Z",
+          "value": 0
+        }
+      ],
+      "comment": null,
+      "currency": "USD",
+      "id": "095e9de6-f27e-4552-8f50-8c5babb258b9",
+      "name": "Kraken A",
+      "platformId": "e23ce6e8-1506-4329-82ce-ffa8780f85c5",
+      "tags": []
+    },
+    {
+      "balances": [
+        {
+          "date": "2025-10-06T00:00:00.000Z",
+          "value": 0
+        }
+      ],
+      "comment": null,
+      "currency": "USD",
+      "id": "9e327b51-ccd9-4bcd-86c6-775617093f92",
+      "name": "Swissquote A",
+      "platformId": "038ca081-daa4-4570-b533-af8895238b5b",
+      "tags": []
+    },
+    {
+      "balances": [
+        {
+          "date": "2026-02-14T00:00:00.000Z",
+          "value": 0
+        },
+        {
+          "date": "2025-06-08T00:00:00.000Z",
+          "value": 0
+        }
+      ],
+      "comment": null,
+      "currency": "USD",
+      "id": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "name": "Trade Republic A",
+      "platformId": "9ec4f7c0-2767-4f89-8f63-580278484a2c",
+      "tags": []
+    }
+  ],
+  "assetProfiles": [],
+  "platforms": [
+    {
+      "id": "119eb01b-e91e-4695-9219-b2c7a693dc40",
+      "name": "Interactive Brokers",
+      "url": "https://interactivebrokers.com"
+    },
+    {
+      "id": "e23ce6e8-1506-4329-82ce-ffa8780f85c5",
+      "name": "Kraken",
+      "url": "https://www.kraken.com"
+    },
+    {
+      "id": "038ca081-daa4-4570-b533-af8895238b5b",
+      "name": "Swissquote",
+      "url": "https://swissquote.com"
+    },
+    {
+      "id": "9ec4f7c0-2767-4f89-8f63-580278484a2c",
+      "name": "Trade Republic",
+      "url": "https://traderepublic.com"
+    }
+  ],
+  "tags": [],
+  "activities": [
+    {
+      "accountId": "095e9de6-f27e-4552-8f50-8c5babb258b9",
+      "fee": 0,
+      "quantity": 1.7647764,
+      "type": "BUY",
+      "unitPrice": 30000,
+      "currency": "USD",
+      "date": "2023-07-13T22:00:00.000Z",
+      "symbol": "BTCUSD",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 111.440028,
+      "type": "BUY",
+      "unitPrice": 10.48,
+      "currency": "USD",
+      "date": "2024-08-04T22:00:00.000Z",
+      "symbol": "QQQM",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 7.14711,
+      "type": "BUY",
+      "unitPrice": 503.62,
+      "currency": "USD",
+      "date": "2024-08-04T22:00:00.000Z",
+      "symbol": "VOO",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 50.390015,
+      "type": "BUY",
+      "unitPrice": 99.23,
+      "currency": "USD",
+      "date": "2024-10-15T22:00:00.000Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 6.467142,
+      "type": "BUY",
+      "unitPrice": 556.66,
+      "currency": "USD",
+      "date": "2024-10-31T23:00:00.000Z",
+      "symbol": "VOO",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 100.284138,
+      "type": "BUY",
+      "unitPrice": 11.97,
+      "currency": "USD",
+      "date": "2024-11-04T23:00:00.000Z",
+      "symbol": "QQQM",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 28.36343,
+      "type": "BUY",
+      "unitPrice": 105.77,
+      "currency": "USD",
+      "date": "2024-12-04T23:00:00.000Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 35.5513,
+      "type": "BUY",
+      "unitPrice": 105.47,
+      "currency": "USD",
+      "date": "2024-12-12T23:00:00.000Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 94.324791,
+      "type": "BUY",
+      "unitPrice": 12.72,
+      "currency": "USD",
+      "date": "2024-12-18T23:00:00.000Z",
+      "symbol": "QQQM",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 10.083024,
+      "type": "BUY",
+      "unitPrice": 599.82,
+      "currency": "USD",
+      "date": "2024-12-18T23:00:00.000Z",
+      "symbol": "VOO",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 55.137075,
+      "type": "BUY",
+      "unitPrice": 104.28,
+      "currency": "USD",
+      "date": "2025-01-12T23:00:00.000Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 152.764305,
+      "type": "BUY",
+      "unitPrice": 12.37,
+      "currency": "USD",
+      "date": "2025-01-12T23:00:00.000Z",
+      "symbol": "QQQM",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 11.62806,
+      "type": "BUY",
+      "unitPrice": 605.24,
+      "currency": "USD",
+      "date": "2025-01-26T23:00:00.000Z",
+      "symbol": "VOO",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 224.450811,
+      "type": "BUY",
+      "unitPrice": 12.56,
+      "currency": "USD",
+      "date": "2025-02-02T23:00:00.000Z",
+      "symbol": "QQQM",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 8.891814,
+      "type": "BUY",
+      "unitPrice": 607.28,
+      "currency": "USD",
+      "date": "2025-02-24T23:00:00.000Z",
+      "symbol": "VOO",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 42.321075,
+      "type": "BUY",
+      "unitPrice": 106.33,
+      "currency": "USD",
+      "date": "2025-02-24T23:00:00.000Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "095e9de6-f27e-4552-8f50-8c5babb258b9",
+      "fee": 37.2,
+      "quantity": 0.5925027,
+      "type": "BUY",
+      "unitPrice": 84050.24692,
+      "currency": "USD",
+      "date": "2025-03-15T23:00:00.000Z",
+      "symbol": "BTCUSD",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 76.58844,
+      "type": "BUY",
+      "unitPrice": 97.93,
+      "currency": "USD",
+      "date": "2025-03-16T23:00:00.000Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 78.961221,
+      "type": "BUY",
+      "unitPrice": 11.4,
+      "currency": "USD",
+      "date": "2025-03-30T22:00:00.000Z",
+      "symbol": "QQQM",
+      "tags": []
+    },
+    {
+      "accountId": "42ec7c62-3e05-4e08-889d-fe4375b5e492",
+      "fee": 1,
+      "quantity": 11.057868,
+      "type": "BUY",
+      "unitPrice": 542.58,
+      "currency": "USD",
+      "date": "2025-03-30T22:00:00.000Z",
+      "symbol": "VOO",
+      "tags": []
+    },
+    {
+      "accountId": "c426c8e3-1572-48ef-b919-a1c884b0db7f",
+      "fee": 3,
+      "quantity": 52,
+      "type": "BUY",
+      "unitPrice": 284.23,
+      "currency": "USD",
+      "date": "2025-06-03T22:00:00.000Z",
+      "symbol": "GLD",
+      "tags": []
+    },
+    {
+      "accountId": "c426c8e3-1572-48ef-b919-a1c884b0db7f",
+      "fee": 3,
+      "quantity": 60,
+      "type": "BUY",
+      "unitPrice": 284.5,
+      "currency": "USD",
+      "date": "2025-06-04T22:00:00.000Z",
+      "symbol": "GLD",
+      "tags": []
+    },
+    {
+      "accountId": "c426c8e3-1572-48ef-b919-a1c884b0db7f",
+      "fee": 3,
+      "quantity": 4,
+      "type": "BUY",
+      "unitPrice": 284.48,
+      "currency": "USD",
+      "date": "2025-06-04T22:00:00.000Z",
+      "symbol": "GLD",
+      "tags": []
+    },
+    {
+      "accountId": "c426c8e3-1572-48ef-b919-a1c884b0db7f",
+      "fee": 4.36,
+      "quantity": 124,
+      "type": "BUY",
+      "unitPrice": 281.02,
+      "currency": "USD",
+      "date": "2025-06-10T13:08:23.066Z",
+      "symbol": "GLD",
+      "tags": []
+    },
+    {
+      "accountId": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "fee": 1,
+      "quantity": 75,
+      "type": "BUY",
+      "unitPrice": 219.13,
+      "currency": "USD",
+      "date": "2025-06-16T22:00:00.000Z",
+      "symbol": "QQQM",
+      "tags": []
+    },
+    {
+      "accountId": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "fee": 1,
+      "quantity": 60,
+      "type": "BUY",
+      "unitPrice": 552.0485,
+      "currency": "USD",
+      "date": "2025-06-17T15:34:01.951Z",
+      "symbol": "VOO",
+      "tags": []
+    },
+    {
+      "accountId": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "fee": 1,
+      "quantity": 240,
+      "type": "BUY",
+      "unitPrice": 125.46,
+      "currency": "USD",
+      "date": "2025-06-17T15:41:40.719Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "fee": 1,
+      "quantity": 15,
+      "type": "BUY",
+      "unitPrice": 125.5,
+      "currency": "USD",
+      "date": "2025-06-17T15:44:59.811Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "c426c8e3-1572-48ef-b919-a1c884b0db7f",
+      "fee": 4,
+      "quantity": 116,
+      "type": "BUY",
+      "unitPrice": 276.42,
+      "currency": "USD",
+      "date": "2025-07-14T13:36:43.647Z",
+      "symbol": "GLD",
+      "tags": []
+    },
+    {
+      "accountId": "c426c8e3-1572-48ef-b919-a1c884b0db7f",
+      "fee": 3,
+      "quantity": 4,
+      "type": "BUY",
+      "unitPrice": 278.04,
+      "currency": "USD",
+      "date": "2025-07-14T13:40:46.764Z",
+      "symbol": "GLD",
+      "tags": []
+    },
+    {
+      "accountId": "c426c8e3-1572-48ef-b919-a1c884b0db7f",
+      "fee": 3,
+      "quantity": 44,
+      "type": "BUY",
+      "unitPrice": 279.82,
+      "currency": "USD",
+      "date": "2025-08-04T08:22:45.697Z",
+      "symbol": "GLD",
+      "tags": []
+    },
+    {
+      "accountId": "9e327b51-ccd9-4bcd-86c6-775617093f92",
+      "fee": 15,
+      "quantity": 332,
+      "type": "BUY",
+      "unitPrice": 108.51,
+      "currency": "USD",
+      "date": "2025-10-06T08:50:33.568Z",
+      "symbol": "GLD",
+      "tags": []
+    },
+    {
+      "accountId": "9e327b51-ccd9-4bcd-86c6-775617093f92",
+      "fee": 15,
+      "quantity": 110,
+      "type": "BUY",
+      "unitPrice": 91.08,
+      "currency": "USD",
+      "date": "2025-10-06T09:07:57.220Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "fee": 1,
+      "quantity": 500,
+      "type": "BUY",
+      "unitPrice": 137.53,
+      "currency": "USD",
+      "date": "2025-10-13T17:05:53.816Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "fee": 0,
+      "quantity": 30,
+      "type": "BUY",
+      "unitPrice": 137.53,
+      "currency": "USD",
+      "date": "2025-10-13T17:08:00.099Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "fee": 0,
+      "quantity": 20,
+      "type": "BUY",
+      "unitPrice": 137.53,
+      "currency": "USD",
+      "date": "2025-10-13T17:08:39.781Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "095e9de6-f27e-4552-8f50-8c5babb258b9",
+      "fee": 20.688,
+      "quantity": 0.23973755,
+      "type": "BUY",
+      "unitPrice": 107867.95811,
+      "currency": "USD",
+      "date": "2025-10-20T22:00:00.000Z",
+      "symbol": "BTCUSD",
+      "tags": []
+    },
+    {
+      "accountId": "095e9de6-f27e-4552-8f50-8c5babb258b9",
+      "fee": 8,
+      "quantity": 0.10424755,
+      "type": "BUY",
+      "unitPrice": 95925.51,
+      "currency": "USD",
+      "date": "2025-11-14T23:00:00.000Z",
+      "symbol": "BTCUSD",
+      "tags": []
+    },
+    {
+      "accountId": "095e9de6-f27e-4552-8f50-8c5babb258b9",
+      "fee": 14,
+      "quantity": 0.200275,
+      "type": "BUY",
+      "unitPrice": 87379.85,
+      "currency": "USD",
+      "date": "2025-12-02T12:31:24.273Z",
+      "symbol": "BTCUSD",
+      "tags": []
+    },
+    {
+      "accountId": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "fee": 1,
+      "quantity": 12,
+      "type": "BUY",
+      "unitPrice": 254.81,
+      "currency": "USD",
+      "date": "2025-12-23T15:21:38.736Z",
+      "symbol": "QQQM",
+      "tags": []
+    },
+    {
+      "accountId": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "fee": 1,
+      "quantity": 80,
+      "type": "BUY",
+      "unitPrice": 141.45,
+      "currency": "USD",
+      "date": "2025-12-23T15:25:07.007Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "fee": 1,
+      "quantity": 18,
+      "type": "BUY",
+      "unitPrice": 629.56,
+      "currency": "USD",
+      "date": "2025-12-23T15:40:22.760Z",
+      "symbol": "VOO",
+      "tags": []
+    },
+    {
+      "accountId": "9e327b51-ccd9-4bcd-86c6-775617093f92",
+      "fee": 14.95,
+      "quantity": 110,
+      "type": "BUY",
+      "unitPrice": 94.81,
+      "currency": "USD",
+      "date": "2026-01-19T14:23:18.565Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "095e9de6-f27e-4552-8f50-8c5babb258b9",
+      "fee": 10,
+      "quantity": 0.19362575,
+      "type": "BUY",
+      "unitPrice": 65788.15,
+      "currency": "USD",
+      "date": "2026-02-06T09:51:58.849Z",
+      "symbol": "BTCUSD",
+      "tags": []
+    },
+    {
+      "accountId": "095e9de6-f27e-4552-8f50-8c5babb258b9",
+      "fee": 2.4,
+      "quantity": 0.0448901,
+      "type": "BUY",
+      "unitPrice": 66829.88,
+      "currency": "USD",
+      "date": "2026-02-11T09:55:16.942Z",
+      "symbol": "BTCUSD",
+      "tags": []
+    },
+    {
+      "accountId": "095e9de6-f27e-4552-8f50-8c5babb258b9",
+      "fee": 4,
+      "quantity": 0.07675095,
+      "type": "BUY",
+      "unitPrice": 65551.88,
+      "currency": "USD",
+      "date": "2026-02-12T19:05:29.876Z",
+      "symbol": "BTCUSD",
+      "tags": []
+    },
+    {
+      "accountId": "095e9de6-f27e-4552-8f50-8c5babb258b9",
+      "fee": 4,
+      "quantity": 0.07379475,
+      "type": "BUY",
+      "unitPrice": 67755.49,
+      "currency": "USD",
+      "date": "2026-03-08T09:49:11.204Z",
+      "symbol": "BTCUSD",
+      "tags": []
+    },
+    {
+      "accountId": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "fee": 1,
+      "quantity": 290,
+      "type": "BUY",
+      "unitPrice": 143.37,
+      "currency": "USD",
+      "date": "2026-03-10T13:46:24.222Z",
+      "symbol": "VT",
+      "tags": []
+    },
+    {
+      "accountId": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "fee": 1,
+      "quantity": 54,
+      "type": "BUY",
+      "unitPrice": 622.97,
+      "currency": "USD",
+      "date": "2026-03-10T13:54:53.503Z",
+      "symbol": "VOO",
+      "tags": []
+    },
+    {
+      "accountId": "2cd1ef85-827e-4bc5-af8c-deec02e20668",
+      "fee": 1,
+      "quantity": 675,
+      "type": "BUY",
+      "unitPrice": 156.08,
+      "currency": "USD",
+      "date": "2026-07-07T15:35:03.677Z",
+      "symbol": "VT",
+      "tags": []
+    }
+  ],
+  "user": {
+    "settings": {
+      "currency": "USD",
+      "performanceCalculationType": "ROAI"
+    }
+  }
+}

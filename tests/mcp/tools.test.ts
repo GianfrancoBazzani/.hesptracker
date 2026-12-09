@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { addOperations, checkRateLimit, getActivityItem, voidOperation } from "@/core";
+import { addOperations, checkRateLimit, createAccount, getActivityItem, voidOperation } from "@/core";
 import type { Actor, AgentActor } from "@/core";
 import { rawQuery } from "@/db/raw";
 import { INSTRUCTIONS } from "@/mcp/instructions";
@@ -205,6 +205,29 @@ describe("the MCP tools", () => {
     // An incorrect input gives its code, and the agent the next step.
     expect((await runTool(deps, agent, "get_allocation", { basis: "COST" })).content[0].text).toMatch(/^INVALID_FIELD: /);
     expect((await runTool(deps, agent, "get_allocation", { accountId: "absent" })).content[0].text).toMatch(/^ACCOUNT_NOT_FOUND: .*Call get_context to get the accounts\.$/);
+  });
+
+  it("says in the text of get_allocation that a price is stale, and which positions have no account", async () => {
+    // 2 BTC bought in Main and 1 BTC sold in Broker: Broker sold more than it bought, thus the position (1 BTC) has no account.
+    const broker = await createAccount(deps, human, { platformName: "Trade Republic", name: "Broker" });
+    const written = await addOperations(deps, agent, {
+      requestId: "unassigned",
+      operations: [
+        op({ accountId, quantity: "2", unitPrice: "30000" }),
+        op({ accountId: broker.id, type: "SELL", quantity: "1", unitPrice: "35000", executedAt: "2026-12-02T10:00:00Z" }),
+      ],
+    });
+    if (written.status !== "written") throw new Error(`The write gave ${JSON.stringify(written)}`);
+    // The price is 40 minutes old, and the provider is down: the read keeps it and marks it stale.
+    await seedPrice(deps, { source: "KRAKEN", symbol: "BTC", currency: "EUR", date: "2026-12-08", close: "40000", fetchedAt: "2026-12-08T09:20:00.000Z" });
+    deps.prices.failAll();
+
+    const text = (await runTool(deps, agent, "get_allocation", { basis: "MARKET" })).content[0].text;
+    expect(text).toContain("A price is stale.");
+    expect(text).toContain(
+      "Not assigned: BTC. An account sold more of the asset than it bought, thus the tracker cannot say which account holds it. Ask the user before you correct a sale: after a transfer between accounts the sale is correct, and the tracker cannot record a transfer.",
+    );
+    expect(text).toContain("- Not assigned: 40000, 100 %"); // 1 BTC at 40000
   });
 
   it("limits the calls of each agent", async () => {

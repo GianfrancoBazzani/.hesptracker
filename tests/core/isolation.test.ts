@@ -6,6 +6,7 @@ import {
   deleteUserAccount,
   getActivityItem,
   getAllocation,
+  getAssetDetail,
   getPortfolio,
   getPosition,
   getValueSeries,
@@ -229,6 +230,8 @@ describe("the isolation of the users", () => {
       () => removeAgent(deps, B.human, A.agentId),
       () => getPosition(deps, B.human, A.manualAssetId),
       () => getPosition(deps, B.human, A.krakenAssetId), // a global asset: user B holds none of it
+      () => getAssetDetail(deps, B.human, { assetId: A.manualAssetId }),
+      () => getAssetDetail(deps, B.human, { assetId: A.krakenAssetId }),
       () => syncNow(deps, B.human, { connectionId: connectionIdOfA }),
       () => syncNow(deps, B.agent, { connectionId: connectionIdOfA }),
       () => removeConnection(deps, B.human, connectionIdOfA),

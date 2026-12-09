@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { getAssetDetailAction } from "@/app/actions/position";
 import { AllocationView } from "@/components/views/allocation-view";
 import { computeAllocation, CoreError, getSettings, listAccounts, type AllocationBasis } from "@/core";
 import { getDeps } from "@/lib/deps";
@@ -26,5 +27,5 @@ export default async function AllocationPage({ searchParams }: { searchParams: P
     }
   })();
   const display = { now: deps.now().toISOString(), timeZone: settings.timeZone, locale: settings.locale };
-  return <AllocationView allocation={allocation} showAll={query.all === "1"} display={display} />;
+  return <AllocationView allocation={allocation} showAll={query.all === "1"} display={display} onLoadAsset={getAssetDetailAction} />;
 }

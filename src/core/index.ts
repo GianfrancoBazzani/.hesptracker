@@ -64,3 +64,11 @@ export {
   type AllocationInput,
   type AllocationRow,
 } from "./allocation";
+export {
+  computeAssetPriceSeries,
+  getAssetDetail,
+  type AssetAccountBreakdown,
+  type AssetDetail,
+  type AssetPricePoint,
+  type AssetPriceSeries,
+} from "./asset-detail";

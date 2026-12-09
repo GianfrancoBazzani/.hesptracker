@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
-import { Donut, dotClass } from "@/components/donut";
+import { Donut, dotClass, sliceBarClass } from "@/components/donut";
 import { count } from "../fixtures/views";
 
 // Each slice as [length of the arc, rest of the circle, start], in parts of 100.
@@ -12,11 +12,14 @@ function slices(weights: (string | null)[]): number[][] {
 test("the donut draws each weight as an arc, from the top, with a gap of 2px", () => {
   const html = renderToStaticMarkup(<Donut label="Chart of the allocation by asset" weights={["50", "30", "20"]} />);
   expect(html).toContain('role="img"'); expect(html).toContain('aria-label="Chart of the allocation by asset"');
+  expect(html).toContain("stroke-slice-1");
+  expect(html).toContain("stroke-slice-2");
+  expect(html).toContain("stroke-slice-3");
   const drawn = slices(["50", "30", "20"]);
   expect(drawn.map((s) => s[2])).toEqual([0, -50, -80]);             // each slice starts where the slice before it ends
-  // The ring is 160px wide and 24px thick: the radius of its center line is 68px, and its length is 427.26px.
-  // Thus 2px are 0.468 of the 100 parts of the circle, and the arc of 50 parts has the length 49.532.
-  expect(drawn[0][0]).toBeCloseTo(49.532, 3); expect(drawn[1][0]).toBeCloseTo(29.532, 3); expect(drawn[2][0]).toBeCloseTo(19.532, 3);
+  // The ring is 176px wide with a hover stroke of 26px: the radius of its center line is 75px, and its
+  // circumference is 471.24px. Thus 2px are 0.4244 of 100 parts, and the arc of 50 parts has length 49.5756.
+  expect(drawn[0][0]).toBeCloseTo(49.576, 3); expect(drawn[1][0]).toBeCloseTo(29.576, 3); expect(drawn[2][0]).toBeCloseTo(19.576, 3);
   for (const [length, rest] of drawn) expect(length + rest).toBeCloseTo(100, 9);
 });
 
@@ -30,8 +33,27 @@ test("the donut has a maximum of eight slices, and no slice for a weight that is
   expect(renderToStaticMarkup(<Donut label="Chart" weights={["100"]} />)).not.toContain("stroke-bg-subtle");
 });
 
-test("the dot of a row has the tint of its slice, and a row with no slice has no dot", () => {
-  expect(dotClass(0, "40")).toBe("bg-ink");
-  expect(dotClass(7, "1")).toBe("bg-ink/28"); expect(dotClass(11, "1")).toBe("bg-ink/28");   // the rows of the slice Other
+test("the donut center shows the resting count and switches to the active slice when hovered", () => {
+  const items = [
+    { key: "asset-VT", label: "VT", weight: "60", value: "600000", interactive: true },
+    { key: "asset-BTC", label: "BTC", weight: "40", value: "400000", interactive: true },
+  ];
+  const resting = renderToStaticMarkup(<Donut label="Chart" slices={items} centerCount={2} centerCaption="assets" />);
+  expect(resting).toContain(">2<");
+  expect(resting).toContain(">assets<");
+  expect(resting).not.toContain(">VT<");
+
+  const hovered = renderToStaticMarkup(<Donut label="Chart" slices={items} activeIndex={0} centerCount={2} centerCaption="assets" />);
+  expect(hovered).toContain(">VT<");
+  expect(hovered).toContain("60.0%");
+  expect(hovered).toContain("600.0K");
+  expect(hovered).toContain("opacity-30"); // non-active slice dims softly
+});
+
+test("the dot and bar of a row use the warm gold slice token, and a row with no slice has no dot", () => {
+  expect(dotClass(0, "40")).toBe("bg-slice-1");
+  expect(dotClass(7, "1")).toBe("bg-slice-8"); expect(dotClass(11, "1")).toBe("bg-slice-8");   // the rows of the slice Other
   expect(dotClass(0, "0")).toBe("invisible"); expect(dotClass(0, null)).toBe("invisible");
+  expect(sliceBarClass(0)).toBe("bg-slice-1");
+  expect(sliceBarClass(9)).toBe("bg-slice-8");
 });

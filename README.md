@@ -75,7 +75,7 @@ The code computes. It validates each field, finds possible duplicates, writes th
 
 ### Security, in short
 
-- An allowlist of GitHub logins says who can register (`GITHUB_ALLOWLIST`; empty lets all users register).
+- An allowlist of GitHub logins says who can register (`GITHUB_ALLOWLIST`). An empty or absent list lets no user register, thus a forgotten variable does not open the application. The entry `*` lets all GitHub users register.
 - An MCP client logs in through OAuth with PKCE. The consent of the user is the authorization of the agent.
 - An MCP client identifies itself with its Client ID Metadata Document. No signed-in user can create, change, or delete an OAuth client through the `/api/auth/oauth2/*-client` endpoints (`clientPrivileges` in `src/lib/auth.ts`), thus no signed-in user can register a client through these endpoints. A metadata document can still give any name, such as "Claude Code": the name is not an identity. Thus the Consent page also shows the host of the metadata document of the client, which the client cannot choose.
 - The human can remove an agent. The removal revokes its tokens and its consent, and the MCP route refuses its token on the next call (401).
@@ -113,7 +113,7 @@ The MCP tools of the first version are built: `get_context`, `search_assets`, `c
 
 1. Install the dependencies: `pnpm install`.
 2. Make a GitHub OAuth app for the local run (GitHub > Settings > Developer settings > OAuth Apps). Homepage URL: `http://localhost:3000`. Authorization callback URL: `http://localhost:3000/api/auth/callback/github`.
-3. Copy `.env.example` to `.env.local`, and fill in each value. Each comment of the file says what the value is and how to make it. Never commit `.env.local`.
+3. Copy `.env.example` to `.env.local`, and fill in each value. Each comment of the file says what the value is and how to make it. Never commit `.env.local`. Put your GitHub login in `GITHUB_ALLOWLIST`: with an empty list, no user can register.
 4. Make the tables of the local database, and add its fixed data (the platform Kraken): `pnpm db:migrate`.
 5. Run the application: `pnpm dev`, then open `http://localhost:3000`.
 
@@ -158,11 +158,11 @@ The sync reads the closed orders of your Kraken account with a read-only API key
 
 1. In Kraken, create a new API key. Give it only the permission to query closed orders and trades. Do not give it a permission to trade (create, modify, or cancel orders), to deposit, or to withdraw.
 2. Kraken shows the API key and its private key. In the Settings page of the tracker, in the Exchanges block, paste the API key in `API key` and the private key in `API secret`. If you have more than one Kraken account in the tracker, choose the account of the key; if you have none, the tracker creates one. Then select `Connect`.
-3. The tracker checks the key with Kraken. If Kraken does not accept it, the tracker stores nothing. If you have no base currency, the tracker sets it from the currency of your recent orders.
+3. The tracker checks the key with Kraken. If Kraken does not accept it, the tracker stores nothing. If you have no base currency, the tracker sets it from the quote currency that occurs most frequently in your recent orders. Only a fiat currency counts (EUR, USD, GBP, CHF, CAD, AUD, JPY): a crypto quote such as BTC or USDT does not become your base currency. If no order has a fiat quote, set the base currency in the Preferences block, then remove the connection and connect again, so that the sync reads your orders from the start.
 
 The key goes in through the Settings page only: no tool of the agent gets or gives a key, thus never paste it in a conversation. The tracker encrypts the key and its private key (AES-256-GCM, with the current key of `ENCRYPTION_KEYS`) before the write. No page, tool result, activity item, or log line shows them. To change the key, remove the connection and connect again.
 
-A sync writes each new closed order once, as an operation of the account, and adds one activity item with the counts. It skips an order in a currency that is not your base currency, and an order that the tracker cannot record. An order that your agent already recorded (the same account, asset, type, and quantity, on the same day in your time zone) is not written again: the sync adopts the operation of the agent and gives it the values of Kraken. Three things start a sync:
+A sync writes each new closed order once, as an operation of the account, and adds one activity item with the counts. It skips an order in a currency that is not your base currency, and an order that the tracker cannot record: for example a margin order (an order with leverage), because the tracker has no model for a margin position. An order that your agent already recorded (the same account, asset, type, and quantity, on the same day in your time zone) is not written again: the sync adopts the operation of the agent and gives it the values of Kraken. Three things start a sync:
 
 - The daily job: the scheduler of Vercel calls `/api/jobs/sync` once a day (`vercel.json`), with the secret `CRON_SECRET`. It runs the sync of each connection.
 - The `Sync now` button of the connection in the Settings page.

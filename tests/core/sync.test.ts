@@ -265,6 +265,30 @@ describe("the sync run", () => {
     expect((await getSettings(nb.deps, nb.human)).baseCurrency).toBe("EUR");
   });
 
+  // The first order has the quote BTC. It must not become the base currency: the first order with a
+  // fiat quote (EUR) does, and the orders with a different quote are skipped and counted.
+  it("does not take a crypto quote as the base currency of a connection with none", async () => {
+    const nb = await userWithConnection([]);
+    nb.deps.connector.setOrders([k("C1", "ETH", "BTC", "BUY", "1"), k("C2", "BTC", "EUR", "BUY", "1"), k("C3", "BTC", "USDT", "BUY", "1")]);
+    expect(await syncNow(nb.deps, nb.human, { connectionId: nb.connectionId })).toMatchObject({
+      status: "DONE",
+      written: 1,
+      skippedOtherCurrency: { count: 2, pairs: ["ETH/BTC", "BTC/USDT"] },
+      skippedCount: 2,
+    });
+    expect((await getSettings(nb.deps, nb.human)).baseCurrency).toBe("EUR");
+
+    // Only crypto quotes: nothing is written, and the base currency stays empty for the settings.
+    const none = await userWithConnection([]);
+    none.deps.connector.setOrders([k("D1", "ETH", "BTC", "BUY", "1")]);
+    expect(await syncNow(none.deps, none.human, { connectionId: none.connectionId })).toMatchObject({
+      status: "DONE",
+      written: 0,
+      skippedOtherCurrency: { count: 1, pairs: ["ETH/BTC"] },
+    });
+    expect((await getSettings(none.deps, none.human)).baseCurrency).toBeNull();
+  });
+
   it("gives each order once: a repeated external id in a page, and an order with many issues", async () => {
     const future = "2026-12-09T00:00:00Z"; // after the clock: DATE_IN_FUTURE, also for the sync
     const d = await userWithConnection([

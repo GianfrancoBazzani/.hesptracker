@@ -43,7 +43,7 @@ const EXPECTED: Record<Name, string> = {
   DATABASE_AUTH_TOKEN: "the token of a remote database",
   ENCRYPTION_KEYS: "<version>:<base64 of 32 bytes>, with a comma between the keys and each version once",
   CRON_SECRET: "a random text of 16 characters or more",
-  GITHUB_ALLOWLIST: "GitHub user names, with a comma between them",
+  GITHUB_ALLOWLIST: "GitHub user names, with a comma between them, or * for all users",
 };
 
 export function parseEnv(source: Record<string, string | undefined>): Env {

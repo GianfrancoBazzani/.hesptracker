@@ -12,4 +12,4 @@ process.env.DATABASE_URL = `file:${join(tmpdir(), `hesptracker-test-${randomUUID
 delete process.env.DATABASE_AUTH_TOKEN; // a local file needs no token
 process.env.ENCRYPTION_KEYS = `1:${Buffer.alloc(32, 7).toString("base64")}`;
 process.env.CRON_SECRET = "test-cron-secret-0123456789";
-process.env.GITHUB_ALLOWLIST = ""; // empty: all users can register
+process.env.GITHUB_ALLOWLIST = "*"; // all users can register

@@ -240,6 +240,7 @@ Rules for all the tables:
 
 - **[Decided]** The tracker detects the base currency. The user does not need to set it first.
   - When the user connects Kraken, the core reads the most recent closed orders. The quote currency that occurs most frequently becomes the base currency.
+  - **[Decided]** Only a fiat quote currency counts: EUR, USD, GBP, CHF, CAD, AUD, or JPY. A crypto quote, for example BTC or USDT, does not become the base currency from the orders of an exchange. If no order has a fiat quote, the base currency stays empty, and the user sets it in the settings. A sync with an empty base currency writes only the orders with a fiat quote: the first one sets the base currency.
   - If the user records an operation before that, the currency of the first written operation becomes the base currency.
 - The settings page shows the base currency. The user can change it only while they have no operations.
 - An operation is valid only if its currency is the base currency.
@@ -352,7 +353,7 @@ Errors and warnings of a write:
 |---|---|---|
 | `get_context` | Read | Give the current date and time, the time zone, the base currency, the accounts with their platform, and the callsign of the agent. |
 | `search_assets` | Read | Find an asset from a symbol. Gives the matches with their source and symbol. **[Proposal]** Kraken gives no asset names, thus the search of the provider compares the symbol only, and the name of a `KRAKEN` asset is its symbol. A `MANUAL` asset of the user is also found from its name. |
-| `create_account` | Write | Create an account on a platform. |
+| `create_account` | Write | Create an account on a platform. **[Decided]** If the user already has an account with the same name on the same platform, the tool gives that account, creates nothing, and adds no activity item. Thus an agent can repeat the call. |
 | `add_operations` | Write | Validate and write one or more operations. |
 | `list_operations` | Read | Give the operations, the most recent first, with filters for account, asset, and dates. It can include the voided operations. |
 | `void_operation` | Write | Mark one operation as void. |
@@ -402,6 +403,7 @@ The provenance mark is the check of the human. The agent writes without a stop, 
   - A warning does not stop it.
   - It skips an order in a different currency (see 6.4).
   - It skips an order that fails the validation (see Errors below).
+  - **[Decided]** It skips a margin order (an order with leverage), with the reason `margin order`. The tracker has no model for a margin position: as a spot trade, such an order gives a wrong quantity and a wrong result.
   - It adds one activity item for each run, and no item for each write (see 8.1).
 - **Idempotent.** A second sync of the same orders writes nothing, because the pair (account id, external id) is unique.
 - **Resumable.** The cursor makes each run short. This is the answer to the time limit of a scheduled job.
@@ -492,7 +494,7 @@ These patterns of `STYLE.md` need functions that are not in the first version:
 |---|---|
 | Identity | GitHub OAuth through Better Auth. PKCE is mandatory for the MCP clients. |
 | Authorization of an agent | The OAuth consent of the user. The removal of an agent revokes its tokens and its consent. |
-| Who can register | **[Proposal]** An allowlist of GitHub user names in an environment variable. A user who is not in the list cannot create a user account. An empty list lets all users register. |
+| Who can register | **[Proposal]** An allowlist of GitHub user names in an environment variable. A user who is not in the list cannot create a user account. **[Decided]** An empty or absent list lets no user register, so that a forgotten variable does not open the application. The entry `*` lets all users register. |
 | Isolation | Each core function gets the actor as an argument, and each query on a user table filters on the user id. Tests make sure of this for each tool and each action. |
 | Exchange keys | Encrypted with AES-256-GCM before the write. The encryption key is in an environment variable. Each encrypted value holds the version of its key, which permits a key rotation. The encryption binds each value to its user and its connection, so that a value does not decrypt in a different record. No tool, page, log, or trace gives a key back. The form tells the user to give only the permission to read trades. |
 | Rate limits | A limit for each user and agent on the MCP route. A limit on the auth routes. The builder uses the rate limit of Better Auth where it is available. |
@@ -500,10 +502,10 @@ These patterns of `STYLE.md` need functions that are not in the first version:
 | Text from a model | Shown as plain text. |
 | Job routes | They need a secret in a header. Without it they give a 401 status. |
 | Public routes | Only the sign-in page, the auth routes, and the OAuth metadata routes. |
-| Secrets | In environment variables of the host: GitHub client id and secret, Better Auth secret, database URL and token, encryption key, job secret, allowlist. The database token is not necessary for a local file. The allowlist can be empty. None is in the repository. The application validates them at the start and stops with a clear message if one is absent. A `.env.example` file lists them. |
+| Secrets | In environment variables of the host: GitHub client id and secret, Better Auth secret, database URL and token, encryption key, job secret, allowlist. The database token is not necessary for a local file. An empty allowlist lets no user register. None is in the repository. The application validates them at the start and stops with a clear message if one is absent. A `.env.example` file lists them. |
 | Logs | Each log line has a request id. A log holds no secret, no token, and no exchange key. |
 | Deletion | A user can delete their user account. The deletion removes all the records of that user, which include the exchange keys and the activity. |
-| If a bot finds the link | It gets the sign-in page. The MCP route gives a 401 status without a valid token. If the allowlist is not empty, it stops a bot with a GitHub account. |
+| If a bot finds the link | It gets the sign-in page. The MCP route gives a 401 status without a valid token. If the allowlist does not hold the entry `*`, it stops a bot with a GitHub account. |
 
 ## 11. Tech stack
 

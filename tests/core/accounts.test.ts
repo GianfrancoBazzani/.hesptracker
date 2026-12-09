@@ -54,6 +54,22 @@ describe("settings, platforms, and accounts", () => {
     expect((await listActivity(deps, human, {})).items).toHaveLength(2); // a preference adds no item
   });
 
+  // An agent can repeat create_account after a network error. No function deletes an account, thus a
+  // second account with the same platform and the same name would stay for ever.
+  it("gives the existing account for the same platform and name, with no second account and no second item", async () => {
+    const first = await createAccount(deps, agent, { platformName: "Kraken", name: "Main" });
+    const again = await createAccount(deps, agent, { platformName: " kraken ", name: " Main " });
+    expect(again).toEqual(first);
+    expect(await listAccounts(deps, human)).toEqual([first]);
+    expect((await listActivity(deps, human, {})).items.map((i) => i.type)).toEqual(["ACCOUNT_CREATED"]);
+
+    // A different name, the same name on a different platform, and the same name of a different user are new accounts.
+    const second = await createAccount(deps, agent, { platformName: "Kraken", name: "Savings" });
+    const elsewhere = await createAccount(deps, agent, { platformName: "Trade Republic", name: "Main" });
+    const theirs = await createAccount(deps, fresh.human, { platformName: "Kraken", name: "Main" });
+    expect(new Set([first.id, second.id, elsewhere.id, theirs.id]).size).toBe(4);
+  });
+
   it("gives the defaults for a user with no row of settings, and writes the first row", async () => {
     expect(await getSettings(deps, fresh.human)).toEqual({
       baseCurrency: null,

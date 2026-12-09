@@ -23,7 +23,7 @@ import { adoptOperation } from "./operations/adopt";
 import { writeOperations, type Issue, type OperationInput } from "./operations/write";
 import { decryptSecret, scrub } from "./secrets";
 import type { SyncDeps } from "./sync-deps";
-import { SYNC_BUDGET_MS, SYNC_LOCK_MS, SYNC_PAGE_SIZE } from "./sync-limits";
+import { SYNC_BUDGET_MS, SYNC_LOCK_MS, SYNC_PAGE_SIZE, isFiatCurrency } from "./sync-limits";
 
 type SyncActor = Extract<Actor, { kind: "sync" }>;
 
@@ -211,6 +211,7 @@ async function syncPage(
     const skipped: SkippedOrder[] = [];
     const adoptedIds: string[] = [];
     const toWrite: ClosedOrder[] = [];
+    const otherCurrency: ClosedOrder[] = [];
     const ofPage = new Set<string>();
     for (const order of orders) {
       if (seen.has(order.externalId) || ofPage.has(order.externalId)) continue;
@@ -220,6 +221,12 @@ async function syncPage(
         continue;
       }
       if (await findOperationByExternalId(tx, userId, accountId, order.externalId)) continue;
+      // With no base currency, the first written order sets it. Only a fiat quote can be the base
+      // currency (spec 6.4): an order with a different quote is an order in a different currency.
+      if (baseCurrency === null && !isFiatCurrency(order.quote)) {
+        otherCurrency.push(order);
+        continue;
+      }
       if (baseCurrency !== null && order.quote === baseCurrency) {
         const asset = await findAsset(tx, "KRAKEN", order.base);
         const adoptedId = asset
@@ -241,11 +248,17 @@ async function syncPage(
       }
       toWrite.push(order);
     }
-    return { ofPage, skipped, adoptedIds, toWrite };
+    return { ofPage, skipped, adoptedIds, toWrite, otherCurrency };
   });
   for (const id of checked.ofPage) seen.add(id);
   counts.skipped.push(...checked.skipped);
   counts.adoptedIds.push(...checked.adoptedIds);
+  const countOtherCurrency = (order: ClosedOrder) => {
+    counts.otherCurrency.count += 1;
+    const pair = pairOf(order);
+    if (!counts.otherCurrency.pairs.includes(pair)) counts.otherCurrency.pairs.push(pair);
+  };
+  checked.otherCurrency.forEach(countOtherCurrency);
   if (checked.toWrite.length === 0) return;
 
   const result = await writeOperations(deps, actor, { operations: checked.toWrite.map((order) => toInput(accountId, order)) });
@@ -258,9 +271,7 @@ async function syncPage(
     const order = checked.toWrite[index];
     if (!order) throw new CoreError("INTERNAL", "The write of the sync gave an issue that is not of an order of the page.");
     if (issues.some((issue) => issue.code === "CURRENCY_MISMATCH")) {
-      counts.otherCurrency.count += 1;
-      const pair = pairOf(order);
-      if (!counts.otherCurrency.pairs.includes(pair)) counts.otherCurrency.pairs.push(pair);
+      countOtherCurrency(order);
     } else {
       counts.skipped.push({ externalId: order.externalId, pair: pairOf(order), reason: issues[0].code });
     }

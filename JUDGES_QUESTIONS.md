@@ -30,7 +30,7 @@ Os puedo preguntar:
    > Alrededor del modelo le hemos puesto un servidor MCP con OAuth, identidad propia para cada agente atada al hacer login a la cuenta de GitHub del usuario, *rate limit*, auditoría con *undo* en el dashboard, validaciones en transacción con confirmación de avisos, sincronización solo lectura con Kraken y *skills* reutilizables. Lo que le hemos quitado es toda la aritmética, pasar `userId` o `agentId` como parámetro, el acceso a claves de exchange, poder editar o borrar historial y la capacidad de ejecutar órdenes reales.
 9. Enseñadme la tabla (de evals). ¿Por qué esas comprobaciones y no otras?
 
-   > TODO
+   > La tabla está en [`EVALS_TABLE.md`](EVALS_TABLE.md). Se testean las *skills* que damos como caso de uso de ejemplo.
 
 ## Otras
 
@@ -65,7 +65,9 @@ Las preguntas que ya os he hecho son las del simulacro del miércoles 2 y las de
    > Al ser un *portfolio tracker* no ejecuta órdenes ni compra activos, así que operar en el mercado sigue estando siempre en manos de la persona, aunque puede usar cualquier agente conectado por MCP para leer su portfolio actual y pedirle análisis o recomendaciones según su estrategia. Dentro de la aplicación la persona hace falta para autorizar cada agente por OAuth con su cuenta de GitHub, introducir sus claves solo lectura de Kraken en Settings, confirmar cualquier aviso del servidor antes de escribir y revisar o deshacer cambios con *undo* desde el dashboard.
 10. A cada persona: ¿qué parte es tuya?
 
-   - **Francisco Rodriguez-Carretero Roldan** (@Flamyon) TODO
+   - **Francisco Rodriguez-Carretero Roldan** (@Flamyon) — En el Plan 1 implementé el core de la aplicación y el servidor MCP. En el core están todas las reglas: el cálculo de las posiciones con el coste medio, el camino único de escritura de las operaciones (con sus errores y avisos, y las comprobaciones y la escritura en una sola transacción), el registro de actividad con su autor, el *undo*, los precios guardados con su fuente y su hora, y la serie de valor de la cartera. Sobre el core monté el servidor MCP: cada herramienta llama a una sola función del core, y cada llamada queda en la traza y cuenta para el *rate limit*. Añadí las pruebas de aislamiento entre dos usuarios y la del ciclo completo.
+
+     También escribí la documentación de la arquitectura: las capas, las reglas de la base de datos y el diagrama del `README.md`.
    - **Gabriel Borrego Roldán** (@Gabriel31921) — En el Plan 2 implementé el dashboard: el resumen de la cartera con su gráfico, la lista y el detalle de las posiciones y las pantallas de Actividad, Agentes y Ajustes. Las cifras las calcula el core, y el dashboard indica si falta un precio o está desactualizado. En el detalle de Actividad, el usuario puede ver quién hizo el cambio, revisar la traza de llamadas a herramientas MCP y deshacerlo. Al deshacer un cambio, queda una nueva entrada en el historial.
 
      También implementé los componentes reutilizables y los temas claro y oscuro siguiendo `STYLE.md`. Añadí pruebas para comprobar el contraste de ambos temas y verificar que las notas del modelo se muestran como texto plano, además de incorporar `check:style` a CI. En Ajustes implementé la eliminación de la cuenta y sus datos en una sola transacción, con una prueba que comprueba que se borran los registros del usuario.
@@ -74,6 +76,8 @@ Las preguntas que ya os he hecho son las del simulacro del miércoles 2 y las de
      En el Plan 3 implementé la conexión con Kraken: el conector de solo lectura a través de CCXT, el cifrado de la clave del exchange antes de guardarla, la sincronización (con su bloqueo, el cursor y los recuentos), la detección de la moneda base, las herramientas MCP de sincronización y el bloque Exchanges de Ajustes. Añadí las pruebas que comprueban que la clave no aparece en ningún resultado, fila guardada ni log, y que un usuario no puede ver ni usar las conexiones de otro.
 
      También escribí dos skills para el agente del usuario, sin cambiar el código del servidor: `hesptracker-daily-research`, que resume las noticias de las últimas 48 horas de cada activo con su fuente, y `hesptracker-news-recommendations`, que recomienda reducir, aumentar, mantener o vigilar cada activo según las noticias, sin dar cantidades y sin registrar nada hasta que el usuario diga que ha operado.
-   - **Gianfranco Bazzani** (@GianfrancoBazzani) TODO
+   - **Gianfranco Bazzani** (@GianfrancoBazzani) — Definí la especificación inicial del producto: el alcance, los no objetivos, los anti-objetivos y las reglas de arquitectura que siguen los demás planes.
+
+     También escribí los evals de las *skills* con `claude plugin eval`: los casos de [`evals/`](evals/README.md), los mocks del servidor MCP y la comparación de modelos de [`EVALS_TABLE.md`](EVALS_TABLE.md). Además corregí bugs encontrados en las revisiones, por ejemplo en la sincronización con Kraken (las órdenes de margen y la moneda base), en la lista de usuarios permitidos y en el formulario de la clave de Kraken.
 
 > Lo que cada uno entienda y defienda es nuestra forma de saber qué ha aportado. No vale contestar que no sabéis qué os ha hecho el agente: quien no sabe explicar lo suyo no saca buena nota aunque funcione.

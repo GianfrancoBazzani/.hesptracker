@@ -447,9 +447,11 @@ A new page uses the same column and at most four blocks.
 
 | Width | Changes |
 | --- | --- |
-| 1024px or more | Two blocks side by side where the page has them |
-| 640px to 1023px | Blocks stack. The stat row has 2 columns |
-| Less than 640px | The header keeps the logotype and the ask button as `◆ Ask`. The main links move to a bottom bar. Tables hide the weight column. An allocation list keeps the weight column and hides the value column |
+| Width | Changes |
+| --- | --- |
+| 1024px or more | Two blocks side by side where the page has them. The main links are in the header |
+| 640px to 1023px | Blocks stack. The stat row has 2 columns. The main links are in a bottom bar |
+| Less than 640px | The header keeps the logotype and the ask button as `◆ Ask`. The main links are in a bottom bar. Tables hide the weight column. An allocation list keeps the weight column and hides the value column |
 
 ### 7.5 Sizes of controls
 
@@ -651,7 +653,7 @@ Rules: no zebra stripes. Eight rows at most on the Overview. One sort; the sorte
 
 ### 11.14 Header and footer
 
-- Header: 72px, bottom hairline. Logotype `type-logo`. Links `type-body`, gap 24px, current `ink`, others `ink-muted`. Then the ask button. No theme control: it is in settings.
+- Header: 72px, bottom hairline. Logotype `type-logo`. Links `type-body`, gap 24px, current `ink`, others `ink-muted`. Then the ask button. No theme control: it is in settings. Below 1024px the links are in a bottom bar: 56px, top hairline, `bg`, the links spread with `justify-content: space-around`. The footer and a notice stay above it.
 - Footer: top hairline, `type-caption`, `ink-muted`. `●` in `up` and `MCP connected · 3 agents`, or `○` in `down` and `MCP offline`. The time on the right in `type-num-sm`.
 
 ---
@@ -1341,3 +1343,4 @@ The search checks run with `pnpm check:style` (`scripts/check-style.mjs`). They 
 | 2026-12-09 | The favicon is the emoji `📈` in an SVG file. It is the one emoji of the app | The owner asked for this (issue 21). The tab had no mark. An SVG with one character needs no image file and no icon set |
 | 2026-12-09 | One donut is permitted: the donut of the Allocation page, in eight tints of `ink` | The owner asked for charts of the allocation. A ring shows the parts of a total at one look. A hue still never shows a category: the sequence and the dots connect a row to its slice |
 | 2026-12-09 | On a phone, an allocation list hides the value column and keeps the weight column | The weight is the subject of the Allocation page |
+| 2026-12-09 | Below 1024px, the main links are in the bottom bar | `Allocation` is the fifth link. With five links, the header needs 767px, and the page scrolled sideways below a viewport of about 800px. With four links, it already scrolled sideways from 640px to about 708px |

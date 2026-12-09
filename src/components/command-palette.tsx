@@ -8,6 +8,7 @@ import { applyTheme } from "./theme";
 
 export const pages = [
   { href: "/", label: "Overview" },
+  { href: "/allocation", label: "Allocation" },
   { href: "/activity", label: "Activity" },
   { href: "/agents", label: "Agents" },
   { href: "/settings", label: "Settings" },

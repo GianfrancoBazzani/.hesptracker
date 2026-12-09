@@ -28,20 +28,30 @@ The server makes no model call. The model is in your own agent.
 
 ## Getting started
 
-### Prerequisites
+You need only [Docker](https://docs.docker.com/get-started/get-docker/) and a GitHub account.
 
-- [Node.js](https://nodejs.org) 22.18 or later (`.nvmrc` holds `22`; with nvm: `nvm use`). `package.json` sets `engines.node` to `>=22.18`, and CI uses Node 22.
-- pnpm, through Corepack: `corepack enable`. Corepack installs the version of the field `packageManager` of `package.json`.
+1. Make a GitHub OAuth app (GitHub > Settings > Developer settings > OAuth Apps). Homepage URL: `http://localhost:3000`. Authorization callback URL: `http://localhost:3000/api/auth/callback/github`.
+2. Copy `.env.example` to `.env.local`, and fill in each value. Each comment of the file says what the value is and how to make it. Put your GitHub login in `GITHUB_ALLOWLIST`: with an empty list, no user can register. Do not put quotation marks around a value: Docker keeps them as a part of the value. Never commit `.env.local`.
+3. Build the image:
 
-### Install and run
+   ```sh
+   docker build -t hesptracker .
+   ```
 
-1. Install the dependencies: `pnpm install`.
-2. Make a GitHub OAuth app for the local run (GitHub > Settings > Developer settings > OAuth Apps). Homepage URL: `http://localhost:3000`. Authorization callback URL: `http://localhost:3000/api/auth/callback/github`.
-3. Copy `.env.example` to `.env.local`, and fill in each value. Each comment of the file says what the value is and how to make it. Never commit `.env.local`. Put your GitHub login in `GITHUB_ALLOWLIST`: with an empty list, no user can register.
-4. Make the tables of the local database, and add its fixed data (the platform Kraken): `pnpm db:migrate`.
-5. Run the application: `pnpm dev`, then open `http://localhost:3000`.
+4. Run the application, then open `http://localhost:3000`:
 
-The server code checks the variables when it loads (`src/lib/env.ts`). If one is absent or invalid, it stops and names the variable, but never shows its value.
+   ```sh
+   docker run --env-file .env.local -e DATABASE_URL=file:/data/hesptracker.db -v hesptracker-data:/data -p 3000:3000 hesptracker
+   ```
+
+What the container does:
+
+- At each start, it makes or updates the tables of the database, then it runs the application. The image holds no secret: the container reads `.env.local` at its start.
+- The database is a SQLite file in the Docker volume `hesptracker-data`. The data stays when you remove the container. The option `-e DATABASE_URL=...` puts the file in the volume, and takes precedence over the value of `.env.local`. For a Turso database, remove this option.
+- If a variable is absent or invalid, the pages give an error. The log of the container (`docker logs`) names the variable, but never shows its value.
+- The container has no scheduler for the daily jobs. A read of the portfolio updates the prices that are not current, and the `Sync now` button or your agent starts a sync.
+
+To develop without Docker, use the commands of [AGENTS.md](AGENTS.md).
 
 ## Team
 

@@ -1,0 +1,18 @@
+# The files that `docker build` does not send to Docker, thus that are never in the image.
+
+# secrets and local databases: the secrets come in at `docker run`
+.env*
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.pem
+
+# the image installs and builds these again
+node_modules
+.next
+
+# not necessary for the build
+.git
+.vercel
+.superpowers

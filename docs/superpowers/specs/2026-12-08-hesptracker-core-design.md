@@ -523,7 +523,7 @@ These patterns of `STYLE.md` need functions that are not in the first version:
 | Decimal arithmetic | A decimal library | Proposal |
 | Tests | Vitest. No browser test and no property test library (see 12). | Decided |
 | CI | GitHub Actions | Proposal |
-| Deploy | Vercel, with its scheduler for the job routes | Proposal |
+| Deploy | Vercel, with its scheduler for the job routes. A Docker image is a second way to run the application: one container, a SQLite file in a volume, and no scheduler. | Proposal |
 
 **Why libSQL.** A serverless host does not keep a local SQLite file between requests. libSQL is SQLite with a network mode, thus the same code operates in development and in the deploy.
 

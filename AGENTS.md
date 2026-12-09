@@ -67,7 +67,7 @@ The product fails, even if it operates, if one of these anti-goals occurs:
 
 ## Structure of the source
 
-Part 1 of the build is built: Tasks 1 to 16 of plan 1. Part 3 is built: Tasks 1 to 8 of plan 3. Only the checks by hand on the deploy wait for the owner (`README.md`). The lines below also say which folders plans 2 and 3 fill.
+Part 1 of the build is built: Tasks 1 to 16 of plan 1. Part 3 is built: Tasks 1 to 8 of plan 3. Only the checks by hand on the deploy wait for the owner (spec, section 12). The lines below also say which folders plans 2 and 3 fill.
 
 ```
 src/
@@ -125,6 +125,8 @@ Use Node.js 22.18 or later (`.nvmrc` holds `22`, CI uses Node 22, and `engines.n
 | `pnpm check:style` | The search checks of `STYLE.md` section 16.7 on `src/app` and `src/components` |
 | `pnpm db:generate` | Write a new migration in `src/db/migrations/` from the Drizzle schema (`drizzle-kit generate`). Commit the migration. |
 | `pnpm db:migrate` | Apply the migrations of `src/db/migrations/` to `DATABASE_URL`, then the seed (`tsx src/db/migrate-cli.ts`). The seed adds the platform Kraken if it is absent. It reads `.env.local` if it exists. |
+| `docker build -t hesptracker .` | Build the Docker image (`Dockerfile`): it installs the dependencies and runs `pnpm build` with test values of the variables. No secret goes in the image, and `.dockerignore` keeps each `.env` file and each local database out of it. |
+| `docker run --env-file .env.local -e DATABASE_URL=file:/data/hesptracker.db -v hesptracker-data:/data -p 3000:3000 hesptracker` | Run the image on `http://localhost:3000`. The container applies the migrations and the seed at each start, then runs the build. The database is a SQLite file in the volume `/data`. The container has no scheduler for the job routes. |
 
 Before each commit, run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm check:style`. CI also runs `pnpm build` with test values of the variables (`.github/workflows/ci.yml`).
 
@@ -142,7 +144,7 @@ When you add a command, write it in this section in the same pull request.
 | Validation | Zod |
 | Exchange and prices | CCXT |
 | Tests and CI | Vitest, GitHub Actions |
-| Deploy | Vercel |
+| Deploy | Vercel. A Docker image (`Dockerfile`) is a second way to run the application. |
 
 - Do not copy code from Ghostfolio. Ghostfolio has the AGPL-3.0 license. We use its ideas only.
 - Add a dependency only if it is necessary, and give the reason in the pull request.

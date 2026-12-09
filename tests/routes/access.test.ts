@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/mcp/route";
 import { GET } from "@/app/api/jobs/prices/route";
-import { removeAgent } from "@/core";
+import { deleteUserAccount, removeAgent } from "@/core";
 import { rawQuery } from "@/db/raw";
 import { getDeps } from "@/lib/deps";
 import { runTool } from "@/mcp/run-tool";
@@ -107,6 +107,20 @@ describe("POST /api/mcp", () => {
     const res = await callTool({ sub: userId, azp: await clientIdOf(userId, agent.agentId) }, "get_context");
     expect(res.status).toBe(401);
     expect(res.headers.get("www-authenticate")).toMatch(/invalid_token/);
+  });
+
+  // The deletion of a user account removes the agent records, thus the check of a removed agent
+  // does not stop this token. Without the check of the user, the first call writes an agent record
+  // for a user that does not exist.
+  it("refuses the token of a deleted user, which stays valid until it expires", async () => {
+    const { userId, human } = await makeUser(deps);
+    const agent = await makeAgent(deps, userId);
+    const clientId = await clientIdOf(userId, agent.agentId);
+    await deleteUserAccount(deps, human);
+    const res = await callTool({ sub: userId, azp: clientId }, "get_context");
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toMatch(/invalid_token/);
+    expect(await rawQuery(deps.db, "SELECT id FROM agent WHERE user_id = ?", [userId])).toEqual([]);
   });
 
   it("refuses an agent above the rate limit, and not a different agent of the user", async () => {

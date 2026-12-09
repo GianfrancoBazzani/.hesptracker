@@ -11,7 +11,7 @@ import {
   type AgentPatch,
   type AgentRow,
 } from "@/db/queries/agent";
-import { getLatestConsentTime, getOAuthClientName, revokeClientForUser } from "@/db/queries/auth";
+import { getLatestConsentTime, getOAuthClientName, revokeClientForUser, userExists } from "@/db/queries/auth";
 import { addActivity } from "./activity";
 import { requireHuman, type Actor, type AgentActor } from "./actor";
 import { isValidCallsign, makeCallsign } from "./callsign";
@@ -37,10 +37,16 @@ export function getClientName(deps: Deps, clientId: string): Promise<string | nu
 }
 
 // The check of the MCP route for each request: the token of a removed agent is refused, also if it
-// is a JWT that is still valid. A client with no record passes. It writes nothing.
+// is a JWT that is still valid. A client with no record passes only if its user exists: the deletion
+// of a user account removes the agent records, and its tokens stay valid until they expire. It
+// writes nothing.
 export async function checkAgentAccess(deps: Deps, input: ClientOfUser): Promise<void> {
   const row = await findAgentByClient(deps.db, input.userId, input.clientId);
-  if (row && row.removedAt !== null && !(await hasNewConsent(deps.db, input.userId, row))) throw agentRemoved();
+  if (!row) {
+    if (!(await userExists(deps.db, input.userId))) throw userDeleted();
+    return;
+  }
+  if (row.removedAt !== null && !(await hasNewConsent(deps.db, input.userId, row))) throw agentRemoved();
 }
 
 // The actor of a tool call. The first call of a client creates its record and adds AGENT_ADDED. A
@@ -163,6 +169,12 @@ function agentRemoved(): CoreError {
     "AGENT_REMOVED",
     "The user removed this agent. Ask the user to connect the agent again; the new consent brings it back.",
   );
+}
+
+// The same code as a removed agent: the MCP route gives the 401 challenge, and the client asks for a
+// new login.
+function userDeleted(): CoreError {
+  return new CoreError("AGENT_REMOVED", "The user account of this agent does not exist. Ask the user to connect the agent again.");
 }
 
 function toView(row: AgentRow): AgentView {

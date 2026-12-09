@@ -1,8 +1,6 @@
 // The limits of the sync (plan 3; spec, section 15). The calls to Kraken also use PROVIDER_TIMEOUT_MS
 // and PROVIDER_TRIES of limits.ts.
 
-// One page of Kraken ClosedOrders holds 50 orders: SYNC_PAGE_SIZE must be 50.
-export const SYNC_PAGE_SIZE = 50;
 // A lock older than this is the lock of a run that stopped: a new run can start.
 export const SYNC_LOCK_MS = 5 * 60 * 1000;
 // The time of one sync call (sync_now, the Settings page, or the job for all the connections).

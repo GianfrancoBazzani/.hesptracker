@@ -171,6 +171,47 @@ describe("the write path of the operations", () => {
     expect(await countOperationsOfRequest("same")).toBe(1);
   });
 
+  it("rejects a retry that changes the account, asset source, or note", async () => {
+    const otherAccount = await makeAccount(deps, human, "Other");
+    const operation = op({ accountId, note: "Original note" });
+    const requestId = "changed-details";
+    const first = await addOperations(deps, agent, { requestId, operations: [operation] });
+    expect(first.status).toBe("written");
+
+    for (const change of [
+      { accountId: otherAccount.id },
+      { asset: { source: "MANUAL", symbol: operation.asset.symbol, name: "Bitcoin", assetClass: "CRYPTO" } as const },
+      { note: "Changed note" },
+    ]) {
+      expect(await addOperations(deps, agent, { requestId, operations: [{ ...operation, ...change }] })).toMatchObject({
+        status: "rejected",
+        errors: [{ code: "REQUEST_ID_REUSED" }],
+      });
+    }
+
+    expect(await addOperations(deps, agent, { requestId, operations: [operation] })).toEqual(first);
+  });
+
+  it("validates retries of older items using the original snapshot and the operation's stable fields", async () => {
+    const otherAccount = await makeAccount(deps, human, "Other");
+    const operation = op({ accountId, note: "Legacy note" });
+    const requestId = "legacy-request";
+    const first = await addOperations(deps, agent, { requestId, operations: [operation] });
+    if (first.status !== "written") throw new Error("Expected the original write to succeed");
+
+    await rawQuery(deps.db, "UPDATE activity SET data = json_remove(data, '$.requestFingerprint') WHERE id = ?", [first.activityId]);
+    // The sync can update the price of an adopted operation after the original request.
+    await rawQuery(deps.db, "UPDATE operation SET unit_price = '110' WHERE id = ?", [first.operations[0].id]);
+
+    expect(await addOperations(deps, agent, { requestId, operations: [operation] })).toMatchObject({
+      status: "written",
+      activityId: first.activityId,
+      operations: [{ accountId, unitPrice: "110" }],
+    });
+    expect(await addOperations(deps, agent, { requestId, operations: [{ ...operation, accountId: otherAccount.id }] }))
+      .toMatchObject({ status: "rejected", errors: [{ code: "REQUEST_ID_REUSED" }] });
+  });
+
   // The human sees in the item that the agent wrote in spite of a warning (spec 7.3, 7.5).
   it("records the warnings that a call accepted in its activity item", async () => {
     await seedPrice(deps, { source: "KRAKEN", symbol: "BTC", currency: "EUR", date: "2026-11-10", close: "50000" });

@@ -20,7 +20,7 @@ Keeping a portfolio tracker up to date is tedious. If every update takes more th
 
 Two more parts complete the product:
 
-- A sync with the exchanges brings in your trades with no work from you. Kraken is the exchange of the first version: you connect a read-only key once, and a daily job, the `Sync now` button, or your agent starts a sync.
+- A sync with the exchanges brings in your trades with no work from you. Kraken is the exchange of the first version: you connect a read-only key once, and a daily job, the `Sync now` button, or your agent starts a sync. Large histories can span several runs. Kraken returns newer pages first, and the next run resumes where the previous one stopped.
 - A dashboard shows the portfolio and the author of each change: you, an agent, or the sync. You can undo a change to your operations; the undo is a new item in the record.
 
 The server makes no model call. The model is in your own agent.

@@ -30,6 +30,7 @@ type YahooSearchResponse = { quotes?: YahooSearchQuote[] };
 type YahooChartMeta = {
   currency?: unknown;
   regularMarketPrice?: unknown;
+  regularMarketTime?: unknown;
   longName?: unknown;
   shortName?: unknown;
   instrumentType?: unknown;
@@ -123,10 +124,15 @@ export function createYahooProvider(
       const meta = entry.meta;
       if (typeof meta?.currency !== "string" || meta.currency.toUpperCase() !== currency.toUpperCase()) return null;
       const price = numberToAmount(meta.regularMarketPrice, `the current price of ${symbol}`);
+      const marketTime = typeof meta.regularMarketTime === "number" ? meta.regularMarketTime : NaN;
+      const observedAt = new Date(marketTime * 1000);
+      if (marketTime <= 0 || !Number.isFinite(observedAt.getTime())) {
+        throw new Error(`Yahoo Finance gave no valid market time for ${symbol}.`);
+      }
       const name = firstText(meta.longName, meta.shortName) ?? symbol;
       const assetClass =
         (typeof meta.instrumentType === "string" ? QUOTE_TYPE_CLASS[meta.instrumentType] : undefined) ?? "STOCK";
-      return { price, at: now().toISOString(), name, assetClass };
+      return { price, at: observedAt.toISOString(), name, assetClass };
     },
 
     async getDailyPrices(symbol, currency, fromDay) {

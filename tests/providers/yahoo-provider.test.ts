@@ -47,10 +47,10 @@ describe("the Yahoo Finance price provider", () => {
     expect(btcMatches).toContainEqual({ symbol: "GBTC", name: "Grayscale Bitcoin Trust ETF", assetClass: "ETF" });
     expect(btcMatches).toContainEqual({ symbol: "BTCC-U.TO", name: "Purpose Bitcoin ETF", assetClass: "STOCK" });
 
-    // Current price of VOO in USD: regularMarketPrice is 665.88, with official name and assetClass.
+    // The response was fetched the next morning, but regularMarketTime is the previous close.
     expect(await provider.getCurrentPrice("VOO", "USD")).toEqual({
       price: "665.88",
-      at: RECORDED_AT,
+      at: "2026-12-08T21:00:00.000Z",
       name: "Vanguard S&P 500 ETF",
       assetClass: "ETF",
     });
@@ -72,6 +72,16 @@ describe("the Yahoo Finance price provider", () => {
     expect(await provider.getDailyPrices("GLD", "EUR", "2026-12-01")).toEqual([]);
 
     expect(new Set(urls)).toEqual(new Set(Object.values(meta.responses).map((r) => r.url)));
+  });
+
+  it("fails when a quote has no valid market timestamp", async () => {
+    const body = JSON.parse(readFileSync(new URL("public-chart-voo-1d.json", FIXTURES), "utf8"));
+    delete body.chart.result[0].meta.regularMarketTime;
+    const provider = createYahooProvider({
+      fetch: async () => Response.json(body),
+    });
+
+    await expect(provider.getCurrentPrice("VOO", "USD")).rejects.toThrow("market time");
   });
 
   it("retries transient HTTP 429/503 and network errors, but does not retry 404", async () => {

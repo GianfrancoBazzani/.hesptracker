@@ -34,6 +34,7 @@ import {
   heldBeforeSale,
   isFarFromMarket,
   isPossibleDuplicate,
+  operationRequestFingerprint,
   parseExternalId,
   parseOperation,
   salesMadeUncovered,
@@ -360,6 +361,8 @@ export async function writeOperations(
       // The item also holds the warnings that the caller accepted, so that the human sees them.
       const data: OperationChange = { activated: rows.map((row) => row.id), voided: [], operations: snapshots };
       if (warnings.length > 0) data.acceptedWarnings = byIndex(warnings);
+      if (actor.kind === "agent" && requestId !== null)
+        data.requestFingerprint = operationRequestFingerprint(candidates.map((candidate) => candidate.op));
       const itemId = await addActivity(tx, deps, actor, { type: "OPERATIONS_ADDED", data, requestId: requestId ?? undefined });
       await insertOperations(
         tx,
@@ -490,7 +493,25 @@ async function storedResult(db: Db, actor: AgentActor, requestId: string, inputs
   if (activityId === null) return null;
   const item = await getActivityRow(db, actor.userId, activityId);
   if (!item) throw new CoreError("INTERNAL", "The item of the request id is absent. Try again.");
-  if (!sameAsSnapshots(inputs, (JSON.parse(item.data) as OperationChange).operations))
+  const data = JSON.parse(item.data) as OperationChange;
+  const operations: ParsedOperation[] = [];
+  if (Array.isArray(inputs) && inputs.length === data.operations.length) {
+    for (const input of inputs) {
+      const parsed = parseOperation(input);
+      if ("issues" in parsed) break;
+      operations.push(parsed.operation);
+    }
+  }
+  const legacyRows =
+    data.requestFingerprint === undefined && operations.length === data.operations.length
+      ? await listOperationRowsOfItem(db, actor.userId, { activityId, operationIds: [] })
+      : null;
+  const matches =
+    operations.length === data.operations.length &&
+    (legacyRows === null
+      ? operationRequestFingerprint(operations) === data.requestFingerprint
+      : sameAsSnapshots(operations, data.operations, legacyRows));
+  if (!matches)
     return rejected([
       {
         index: -1,
@@ -499,7 +520,9 @@ async function storedResult(db: Db, actor: AgentActor, requestId: string, inputs
           "A different write already used this requestId. Nothing was written. For a new write, call again with a new random requestId. To repeat the first write, send the same operations.",
       },
     ]);
-  return writtenResult(db, actor.userId, activityId);
+  return legacyRows === null
+    ? writtenResult(db, actor.userId, activityId)
+    : { status: "written", activityId, operations: legacyRows.map(toOperationView) };
 }
 
 function rejected(errors: Issue[]): AddOperationsResult {

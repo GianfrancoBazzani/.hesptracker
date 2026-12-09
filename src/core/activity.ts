@@ -47,6 +47,7 @@ export type OperationChange = {
   voided: string[];
   operations: OperationSnapshot[];
   acceptedWarnings?: AcceptedWarning[];
+  requestFingerprint?: string; // normalized input of an agent write, independent of later operation changes
 };
 
 // The counts of a run of the sync (plan 3).

@@ -200,18 +200,20 @@ async function valuePosition(
   const latest = await getLatestPriceRow(deps.db, asset.id, currency, today);
   if (latest === null) return valued;
   const marketValue = quantity.times(D(latest.close));
+  const quoteDay = latest.observedAt === null ? latest.date : utcDay(latest.observedAt);
   view.price = latest.close;
-  view.priceAt = latest.fetchedAt;
+  view.priceAt = latest.observedAt ?? latest.fetchedAt;
   // The close of a past day is not the current price, also if it was fetched a minute ago (R27).
-  view.priceStale = latest.date !== today || now.getTime() - Date.parse(latest.fetchedAt) > PRICE_MAX_AGE_MS;
+  view.priceStale = quoteDay !== today || now.getTime() - Date.parse(view.priceAt) > PRICE_MAX_AGE_MS;
   view.marketValue = toAmount(marketValue);
   view.unrealized = toAmount(marketValue.minus(D(state.invested)));
   valued.marketValue = marketValue;
 
   // The change of the day needs the close of the current UTC day and the most recent stored close
   // before today (yesterday for 24/7 crypto, or the last trading day for stocks/ETFs on weekends/Mondays).
+  if (quoteDay !== today) return valued;
   const before = await getLatestPriceRow(deps.db, asset.id, currency, dayBefore(today));
-  if (latest.date !== today || before === null) return valued;
+  if (before === null) return valued;
   const dayChange = quantity.times(D(latest.close).minus(D(before.close)));
   const dayBase = quantity.times(D(before.close));
   view.dayChange = toAmount(dayChange);

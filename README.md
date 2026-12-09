@@ -72,4 +72,4 @@ You need only [Docker](https://docs.docker.com/get-started/get-docker/) and a Gi
 
 ## License
 
-_TODO: Choose a license._
+[MIT](LICENSE).

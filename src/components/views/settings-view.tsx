@@ -69,10 +69,11 @@ export function SettingsView({ settings, mcpUrl, onSave, onSignOut, onDelete, ex
           <Field label="URL of the MCP server" name="mcpUrl" value={mcpUrl} readOnly className="min-w-72 flex-1" onFocus={(e) => e.currentTarget.select()} />
           <Button onClick={copy}>Copy</Button>
         </div>
-        <div className="flex max-w-[68ch] flex-col gap-2 text-ink-muted">
-          <p>Claude Code: run this command, then log in when the agent asks.</p>
-          <code className="type-num-sm break-all rounded-md bg-bg-subtle px-3 py-2 text-ink">{command}</code>
-          <p>Claude: open Settings, then Connectors, then Add custom connector, and paste the URL.</p>
+        {/* The command has the full width of the block, as the fields have. Only the prose has the limit of 68ch (STYLE.md 4.3). */}
+        <div className="flex flex-col gap-2 text-ink-muted">
+          <p className="max-w-[68ch]">Claude Code: run this command, then log in when the agent asks.</p>
+          <code className="type-num-sm wrap-anywhere rounded-md bg-bg-subtle px-3 py-2 text-ink">{command}</code>
+          <p className="max-w-[68ch]">Claude: open Settings, then Connectors, then Add custom connector, and paste the URL.</p>
         </div>
       </section>
       {exchanges}

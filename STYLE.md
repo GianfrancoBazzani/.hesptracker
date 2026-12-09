@@ -424,6 +424,7 @@ Rules:
 | Column | `max-width: 1120px`, centered. Side padding `clamp(20px, 4vw, 40px)` |
 | Header | Height 72px. Logotype, main links, spacer, ask button. Bottom hairline. Not sticky |
 | Blocks | A vertical stack. 48px after the header and after the hero, 56px between other blocks |
+| Width in a block | Fields, a row of fields, and a line of code use the full width of the column. Only prose has the limit of 68 characters (section 4.3) |
 | Two blocks side by side | A `flex-wrap` row, gap 56px. Main block `flex: 2 1 520px`, side block `flex: 1 1 300px` |
 | Footer | Top hairline, padding-top 16px, `type-caption`, `ink-muted` |
 
@@ -1311,3 +1312,4 @@ The search checks run with `pnpm check:style` (`scripts/check-style.mjs`). They 
 | 2026-12-08 | `⌘K` instead of a visible command line | Power without chrome |
 | 2026-12-08 | Words `Light` / `Dark` instead of sun and moon icons | The app has no icon set, and words are clearer |
 | 2026-12-09 | No theme control in the header. The theme is in settings and on `⇧⌘L` | The owner asked for this (issue 19). The user changes the theme rarely, and the header stays calm |
+| 2026-12-09 | A line of code uses the full width of the column, as the fields do. Only prose has the limit of 68 characters | The owner asked for this (issue 20). The command to connect an agent broke in the middle of the host name, and the blocks of the settings had different right edges |

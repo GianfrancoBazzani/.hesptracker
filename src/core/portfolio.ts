@@ -113,7 +113,9 @@ async function readPortfolio(deps: Deps, userId: string, extra: AssetView | null
       realized: toAmount(sum(states.map((s) => D(s.realized)))),
       dayChange: toAmount(dayChange),
       dayChangePct: dayBase.isZero() ? null : toAmount(dayChange.div(dayBase).times(100)),
-      incomplete: valued.some((v) => v.marketValue === null),
+      // A shown position with the quantity 0 (an incomplete history, or the asset of getPosition) has
+      // no part in the market value, thus its absent price does not make the totals incomplete.
+      incomplete: valued.some((v) => v.marketValue === null && D(v.view.quantity).gt(0)),
     },
   };
 }

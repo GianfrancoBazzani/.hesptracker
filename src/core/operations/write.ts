@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { inTransaction, type Db } from "@/db/client";
 import { listAccountRows } from "@/db/queries/account";
-import { findActivityIdByRequest, isRequestIdConflict } from "@/db/queries/activity";
+import { findActivityIdByRequest, getActivityRow, isRequestIdConflict } from "@/db/queries/activity";
 import { getAssetById, insertAssetIfAbsent } from "@/db/queries/asset";
 import {
   insertOperations,
@@ -14,7 +14,7 @@ import {
 } from "@/db/queries/operation";
 import { getPriceRow } from "@/db/queries/price";
 import { getSettingsRow, setBaseCurrencyIfNull } from "@/db/queries/settings";
-import { addActivity, type OperationSnapshot } from "../activity";
+import { addActivity, type OperationChange, type OperationSnapshot } from "../activity";
 import type { Actor, AgentActor } from "../actor";
 import { findManualAsset, resolveKrakenAsset } from "../assets";
 import type { Amount } from "../decimal";
@@ -33,7 +33,10 @@ import {
   isFarFromMarket,
   isPossibleDuplicate,
   parseOperation,
+  salesMadeUncovered,
+  sameAsSnapshots,
   sellExceedsHolding,
+  uncoversLaterSaleMessage,
   type Issue,
   type ParsedOperation,
 } from "./validate";
@@ -67,7 +70,8 @@ type NewManualAsset = { id: string; symbol: string; name: string; assetClass: st
 const ORIGIN: Record<Actor["kind"], NewOperationRow["origin"]> = { agent: "AGENT", human: "MANUAL", sync: "SYNC" };
 
 // The entry of an agent or the human. The request id is required: a repeated call of an agent
-// with the same request id writes nothing and gives the first result.
+// with the same request id and the same operations writes nothing and gives the first result. The
+// same request id with different operations is the error REQUEST_ID_REUSED.
 export async function addOperations(
   deps: Deps,
   actor: Actor,
@@ -98,7 +102,7 @@ export async function writeOperations(
 
   // 1. A repeated call of the agent gives the result of its first write. Only an agent sends a request id.
   if (actor.kind === "agent" && requestId !== null) {
-    const stored = await storedResult(deps.db, actor, requestId);
+    const stored = await storedResult(deps.db, actor, requestId, input.operations);
     if (stored) return stored;
   }
 
@@ -173,7 +177,7 @@ export async function writeOperations(
     const outcome = await inTransaction(deps.db, async (tx): Promise<{ result: AddOperationsResult } | { activityId: string }> => {
       // A call of the agent with the same request id can have written after step 1: its result.
       if (actor.kind === "agent" && requestId !== null) {
-        const first = await storedResult(tx, actor, requestId);
+        const first = await storedResult(tx, actor, requestId, input.operations);
         if (first) return { result: first };
       }
 
@@ -249,6 +253,19 @@ export async function writeOperations(
         }
       }
 
+      // A sale of the call can also leave a later stored sale with less than its quantity: a sale with
+      // a wrong date, or a sale that is recorded twice (spec 6.6). The sync does not have this check.
+      if (actor.kind !== "sync")
+        for (const later of salesMadeUncovered(stored, all))
+          for (const [candidate, operation] of callInputs)
+            if (
+              !candidate.failed &&
+              operation.type === "SELL" &&
+              operation.assetId === later.assetId &&
+              Date.parse(operation.executedAt) <= Date.parse(later.executedAt)
+            )
+              fail(candidate, "SELL_EXCEEDS_HOLDING", uncoversLaterSaleMessage(operation, later));
+
       // 5. An error stops the call; a warning stops it unless the caller accepts the warnings. The
       // transaction then ends with no write.
       if (errors.length > 0) return { result: rejected(errors) };
@@ -299,11 +316,10 @@ export async function writeOperations(
         });
       }
       // The item first: the operations refer to it, and a foreign key is checked at once.
-      const itemId = await addActivity(tx, deps, actor, {
-        type: "OPERATIONS_ADDED",
-        data: { activated: rows.map((row) => row.id), voided: [], operations: snapshots },
-        requestId: requestId ?? undefined,
-      });
+      // The item also holds the warnings that the caller accepted, so that the human sees them.
+      const data: OperationChange = { activated: rows.map((row) => row.id), voided: [], operations: snapshots };
+      if (warnings.length > 0) data.acceptedWarnings = byIndex(warnings);
+      const itemId = await addActivity(tx, deps, actor, { type: "OPERATIONS_ADDED", data, requestId: requestId ?? undefined });
       await insertOperations(
         tx,
         userId,
@@ -318,7 +334,7 @@ export async function writeOperations(
     // Two calls of the agent with one request id at the same time, on two instances: the first one
     // wrote the item. The transaction of this call rolled back; it gives the result of the first one.
     if (actor.kind === "agent" && requestId !== null && isRequestIdConflict(error)) {
-      const first = await storedResult(deps.db, actor, requestId);
+      const first = await storedResult(deps.db, actor, requestId, input.operations);
       if (first) return first;
     }
     throw error;
@@ -364,10 +380,23 @@ async function writtenResult(db: Db, userId: string, activityId: string): Promis
   return { status: "written", activityId, operations: rows.map(toOperationView) };
 }
 
-// The result of the write of the agent with this request id, or null if it has none.
-async function storedResult(db: Db, actor: AgentActor, requestId: string): Promise<AddOperationsResult | null> {
+// The result of the write of the agent with this request id, or null if it has none. If the write
+// had different operations, the call is not a repeat: it gets an error, and nothing is written.
+async function storedResult(db: Db, actor: AgentActor, requestId: string, inputs: unknown): Promise<AddOperationsResult | null> {
   const activityId = await findActivityIdByRequest(db, actor.userId, actor.agentId, requestId);
-  return activityId === null ? null : writtenResult(db, actor.userId, activityId);
+  if (activityId === null) return null;
+  const item = await getActivityRow(db, actor.userId, activityId);
+  if (!item) throw new CoreError("INTERNAL", "The item of the request id is absent. Try again.");
+  if (!sameAsSnapshots(inputs, (JSON.parse(item.data) as OperationChange).operations))
+    return rejected([
+      {
+        index: -1,
+        code: "REQUEST_ID_REUSED",
+        message:
+          "A different write already used this requestId. Nothing was written. For a new write, call again with a new random requestId. To repeat the first write, send the same operations.",
+      },
+    ]);
+  return writtenResult(db, actor.userId, activityId);
 }
 
 function rejected(errors: Issue[]): AddOperationsResult {

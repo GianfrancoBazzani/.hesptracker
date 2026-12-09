@@ -217,6 +217,35 @@ describe("the price update and the portfolio reads", () => {
     expect(await mark()).toBe(false);
   });
 
+  // The update of a read has a time budget. If each read started again at the first pair, the budget
+  // would end before the later pairs, and they would never get a price of the current day. Here the
+  // price of BTC is 5 minutes old (fresh) and ETH has no price of the current day: the read asks the
+  // provider only for ETH.
+  it("skips a pair with a fresh price in the update of a read, so that each read makes progress", async () => {
+    const { human } = await makeUser(deps);
+    const accountId = (await makeAccount(deps, human)).id;
+    await write(
+      human,
+      op({ accountId, quantity: "1", executedAt: "2026-12-02T10:00:00Z" }),
+      op({ accountId, asset: { source: "KRAKEN", symbol: "ETH" }, quantity: "1", executedAt: "2026-12-02T10:00:00Z" }),
+    );
+    await seedPrice(deps, { source: "KRAKEN", symbol: "BTC", currency: "EUR", date: "2026-12-08", close: "101", fetchedAt: "2026-12-08T09:55:00.000Z" });
+    deps.prices.calls.length = 0;
+
+    const { positions } = await getPortfolio(deps, human);
+    expect(deps.prices.calls.filter((call) => call.includes("BTC/EUR"))).toEqual([]);
+    expect(deps.prices.calls).toContain("getCurrentPrice:ETH/EUR");
+    expect(positions.map((p) => [p.asset.symbol, p.price, p.priceStale]).sort()).toEqual([
+      ["BTC", "101", false], // the stored price
+      ["ETH", "100", false], // the current price of the fake
+    ]);
+
+    // The job has no budget: it updates each pair, also a fresh one.
+    deps.prices.calls.length = 0;
+    await refreshPrices(deps, {});
+    expect(deps.prices.calls).toContain("getCurrentPrice:BTC/EUR");
+  });
+
   it("gives the stored prices when the update of a read passes its time budget (R36, F11)", async () => {
     // The user holds 1 ETH; the close of 2026-12-07 (2400) is stored and complete, thus the update
     // of the read asks only the current price. The provider accepts that call and does not answer.
@@ -248,6 +277,30 @@ describe("the price update and the portfolio reads", () => {
     answer({ price: "9999", at: deps.now().toISOString() });
     for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
     expect(await storedCloses(ethId, "EUR")).toEqual({ "2026-12-07": "2400" });
+  });
+
+  // The totals are incomplete only if a HELD position has no price. ACME (MANUAL, no price) has the
+  // quantity 0: its buy is void, thus its history is incomplete and the portfolio still shows it.
+  // Nothing that the user holds has no price. By hand: 2 BTC x 100 = 200.
+  it("does not mark the totals as incomplete for a shown position with the quantity 0 and no price", async () => {
+    const { userId, human } = await makeUser(deps, { timeZone: "UTC" });
+    const accountId = (await makeAccount(deps, human)).id;
+    const agent = await makeAgent(deps, userId);
+    const acme = { source: "MANUAL" as const, symbol: "ACME", name: "Acme", assetClass: "STOCK" as const };
+    const written = await write(
+      agent,
+      op({ accountId, quantity: "2" }),
+      op({ accountId, asset: acme, executedAt: "2026-12-02T10:00:00Z" }),
+      op({ accountId, asset: acme, type: "SELL", executedAt: "2026-12-03T10:00:00Z" }),
+    );
+    await voidOperation(deps, agent, written.operations[1].id);
+    const { positions, totals } = await getPortfolio(deps, human);
+    expect(positions.map((p) => [p.asset.symbol, p.quantity, p.historyIncomplete])).toEqual([
+      ["BTC", "2", false],
+      ["ACME", "0", true],
+    ]);
+    expect(totals.marketValue).toBe("200");
+    expect(totals.incomplete).toBe(false);
   });
 
   it("marks a past day's close as stale, also if it was fetched a minute ago (R27)", async () => {

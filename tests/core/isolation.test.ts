@@ -5,6 +5,7 @@ import {
   addOperations,
   deleteUserAccount,
   getActivityItem,
+  getAllocation,
   getPortfolio,
   getPosition,
   getValueSeries,
@@ -214,6 +215,7 @@ describe("the isolation of the users", () => {
     expect(await listAccounts(deps, B.human)).toEqual([]);
     expect((await getValueSeries(deps, B.human, { period: "ALL" })).points).toEqual([]);
     expect(await listConnections(deps, B.human)).toEqual([]);
+    expect(await getAllocation(deps, B.human, {})).toMatchObject({ total: "0", byAsset: { rows: [] }, byAccount: { rows: [] }, byPlatform: { rows: [] } });
     expect(await listConnections(deps, B.agent)).toEqual([]);
 
     // calls with the identifiers of user A fail and change nothing
@@ -240,6 +242,9 @@ describe("the isolation of the users", () => {
     await expect(addConnection(deps, B.human, { apiKey: "a", apiSecret: "b", accountId: A.accountId })).rejects.toMatchObject({
       code: "ACCOUNT_NOT_FOUND",
     });
+    // The account of user A is not an account of user B: no allocation of it, for the human and for the agent.
+    for (const actor of [B.human, B.agent])
+      await expect(getAllocation(deps, actor, { accountId: A.accountId })).rejects.toMatchObject({ code: "ACCOUNT_NOT_FOUND" });
 
     // each tool, through runTool with the agent of user B and the identifiers of user A
     const argsWithIdsOfA: Record<string, unknown> = {

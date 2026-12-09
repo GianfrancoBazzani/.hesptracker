@@ -55,3 +55,12 @@ export {
   type ConnectionView,
 } from "./connections";
 export { runSync, syncAllConnections, syncNow, type SyncResult } from "./sync";
+export {
+  computeAllocation,
+  getAllocation,
+  type Allocation,
+  type AllocationBasis,
+  type AllocationGroup,
+  type AllocationInput,
+  type AllocationRow,
+} from "./allocation";

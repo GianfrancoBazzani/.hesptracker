@@ -1,0 +1,10 @@
+{
+  "name": "hesptracker",
+  "description": "The skills of .hespTracker for the agent of the user: daily research, news recommendations, portfolio design, and portfolio audit.",
+  "mcpServers": {
+    "hesptracker": {
+      "type": "http",
+      "url": "https://hesptracker.204-168-128-106.sslip.io/api/mcp"
+    }
+  }
+}

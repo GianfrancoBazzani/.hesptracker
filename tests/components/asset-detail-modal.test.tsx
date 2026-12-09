@@ -58,7 +58,7 @@ test("the price chart with no price says so, and draws nothing", () => {
   expect(html).toContain("No price history for this period"); expect(html).not.toContain("<svg");
 });
 
-test("the asset dialog: the value, the chart, eight figures with the names of the position page, and a name as plain text", () => {
+test("the asset dialog: the value, the chart, eight figures, no link to a position page, and a name as plain text", () => {
   const html = renderToStaticMarkup(<AssetDetailModal asset={preview} onClose={() => {}} initialDetail={sampleAssetDetail} display={sampleDisplay} />);
   expect(html).toContain("SPDR Gold &lt;b&gt;Shares&lt;/b&gt;"); expect(html).not.toContain("<b>Shares</b>");
   expect(html).toContain("38,890.16"); expect(count(html, "USD")).toBe(1);
@@ -71,7 +71,8 @@ test("the asset dialog: the value, the chart, eight figures with the names of th
   expect(count(html, 'role="tab"')).toBe(3); expect(html).toMatch(/aria-selected="true"[^>]*tabindex="0"/); expect(count(html.match(/aria-selected="false"[^>]*tabindex="-1"/g)?.join("") ?? "", "aria-selected")).toBe(2);
   for (const tab of ["Overview", "Operations", "Accounts"]) expect(html).toContain(`>${tab}`);
   expect(html).toContain('role="tabpanel"');
-  expect(html).toContain('href="/positions/asset-GLD"');
+  // The dialog is the one view of an asset: no link goes to a position page.
+  expect(html).not.toContain("/positions/"); expect(html).not.toContain("position page");
   // One control closes the dialog, and amber is not decoration (STYLE.md 3.5).
   expect(count(html, 'aria-label="Close"')).toBe(1); expect(html).not.toContain("accent");
 });

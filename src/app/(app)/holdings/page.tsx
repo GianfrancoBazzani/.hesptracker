@@ -1,3 +1,4 @@
+import { getAssetDetailAction } from "@/app/actions/position";
 import { getSettings } from "@/core";
 import { HoldingsView } from "@/components/views/holdings-view";
 import { getDeps } from "@/lib/deps";
@@ -9,5 +10,5 @@ export default async function HoldingsPage() {
   const deps = getDeps();
   const [portfolio, settings] = await Promise.all([getRequestPortfolio(), getSettings(deps, actor)]);
   const display = { now: deps.now().toISOString(), timeZone: settings.timeZone, locale: settings.locale };
-  return <HoldingsView portfolio={portfolio} display={display} />;
+  return <HoldingsView portfolio={portfolio} display={display} onLoadAsset={getAssetDetailAction} />;
 }

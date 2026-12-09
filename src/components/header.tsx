@@ -6,7 +6,7 @@ import { openPalette, pages } from "./command-palette";
 import { Logo } from "./logo";
 
 function current(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" || pathname.startsWith("/holdings") || pathname.startsWith("/positions") : pathname.startsWith(href);
+  return href === "/" ? pathname === "/" || pathname.startsWith("/holdings") : pathname.startsWith(href);
 }
 
 function NavLinks({ pathname }: { pathname: string }) {

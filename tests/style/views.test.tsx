@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { computeAllocation, type ActivityDetail, type AllocationInput, type Portfolio, type SyncRunData } from "@/core";
 import { ConsentView } from "@/components/views/consent-view";
@@ -7,7 +7,6 @@ import { ActivityPageView } from "@/components/views/activity-page-view";
 import { ActivityItemView } from "@/components/views/activity-item-view";
 import { AllocationView } from "@/components/views/allocation-view";
 import { AgentsView } from "@/components/views/agents-view";
-import { PositionPageView } from "@/components/views/position-page-view";
 import { SettingsView } from "@/components/views/settings-view";
 import { HoldingsView } from "@/components/views/holdings-view";
 import { OverviewView } from "@/components/views/overview-view";
@@ -15,7 +14,7 @@ import { ActivitySentence } from "@/components/activity-sentence";
 import { ExchangesBlock } from "@/components/exchanges-block";
 import {
   count, emptyPortfolio, emptySeries, noop, noopAction, sampleAgents, sampleDetail, sampleDetailOf, renderView, sampleActivity, sampleDisplay, samplePortfolio,
-  samplePortfolioNoPrice, samplePortfolioOf, sampleManualPosition, samplePosition, sampleSettings, sampleOperations, sampleSeries,
+  samplePortfolioNoPrice, samplePortfolioOf, sampleSettings, sampleOperations, sampleSeries,
   noopSyncAction, sampleConnections, sampleFailedSyncItem, sampleKrakenAccounts, sampleSyncDetail, sampleSyncItem,
   positionOf, sampleAllocationAccounts, sampleAllocationPortfolio,
 } from "../fixtures/views";
@@ -46,6 +45,16 @@ test("Overview and Holdings", () => {
   expect(count(renderView(<HoldingsView portfolio={samplePortfolioOf(12)} display={sampleDisplay} />).html, 'data-row="holding"')).toBe(12);
   expect(np.sections).toBe(1); expect(np.primaries).toBe(0);
   expect(np.html).toContain("Changed by an agent. Not reviewed yet.");
+});
+
+test("Overview and Holdings: the symbol of a holding opens the asset dialog, and is not a link to a page", () => {
+  const symbol = /<button[^>]*aria-haspopup="dialog"[^>]*>BTC<\/button>/;
+  const o = renderView(<OverviewView portfolio={samplePortfolio} series={sampleSeries} period="1M" activity={[]} display={sampleDisplay} />);
+  expect(o.html).toMatch(symbol); expect(o.html).not.toContain("/positions/");
+  const many = renderView(<HoldingsView portfolio={samplePortfolioOf(12)} display={sampleDisplay} />);
+  expect(count(many.html, 'aria-haspopup="dialog"')).toBe(12); expect(many.html).not.toContain("/positions/");
+  // The dialog is closed until the human selects a holding: it adds no block and no element to the page.
+  expect(o.sections).toBe(3); expect(o.html).not.toContain("<dialog");
 });
 
 test("Activity page: each Older link keeps the page of the other list", () => {
@@ -102,16 +111,6 @@ test("Agents: one block, edit and remove, no modes and no pause", () => {
   expect(g.html).toContain("◆"); expect(g.html).toContain("Edit"); expect(g.html).toContain("Remove");
   expect(g.html).not.toMatch(/\bAuto\b|\bAsk\b|\bOff\b|Pause/);
   expect(renderView(<AgentsView agents={[]} onUpdate={noopAction} onRemove={noopAction} display={sampleDisplay} />).html).toContain('href="/settings#connect"');
-});
-
-test("Position: the hero, the operations, the incomplete history, and a MANUAL asset", () => {
-  const props = { series: sampleSeries, period: "1M" as const, operations: sampleOperations, hasMoreOperations: true, currency: "EUR", display: sampleDisplay };
-  const p = renderView(<PositionPageView position={samplePosition} {...props} />);
-  expect(p.sections).toBe(2); expect(p.primaries).toBe(0);
-  expect(p.html).toContain("Average cost"); expect(p.html).not.toContain("is incomplete");
-  expect(p.html).toContain(`/activity?assetId=${samplePosition.asset.id}#ledger`);
-  expect(renderView(<PositionPageView position={{ ...samplePosition, historyIncomplete: true }} {...props} />).html).toContain("Record the missing purchase");
-  expect(renderView(<PositionPageView position={sampleManualPosition} {...props} />).html).toContain("—");
 });
 
 test("Settings: connect, preferences, account, and the block of plan 3", () => {
@@ -194,7 +193,10 @@ test("Allocation: four blocks, the basis, each list, and a name from a model as 
   expect(blockOf(v.html, "by-class")).toMatch(/Crypto[\s\S]*2 positions: BTC, ETH[\s\S]*66\.7%[\s\S]*400\.00[\s\S]*ETF[\s\S]*1 position: GOLD[\s\S]*33\.3%/);
   expect(v.html).not.toContain("CRYPTO");                                         // a class shows in sentence case
   expect(v.html).not.toContain("Etf");                                            // but ETF stays an abbreviation
-  expect(blockOf(v.html, "by-asset")).toContain('href="/positions/asset-BTC"');
+  // The ticker of an asset row is a button that opens the asset dialog. An asset has no page of its own.
+  expect(blockOf(v.html, "by-asset")).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>BTC<\/button>/);
+  expect(count(blockOf(v.html, "by-asset"), 'aria-haspopup="dialog"')).toBe(3);
+  expect(v.html).not.toContain("/positions/"); expect(blockOf(v.html, "by-class")).not.toContain("aria-haspopup");
   // Main: BTC 200 and half of ETH 100. Vault: GOLD 200. The broker account: half of ETH 100. Empty: 0.
   expect(blockOf(v.html, "by-account")).toMatch(/Main[\s\S]*50\.0%[\s\S]*300\.00[\s\S]*Vault[\s\S]*33\.3%[\s\S]*Broker[\s\S]*16\.7%[\s\S]*Empty[\s\S]*0\.0%[\s\S]*0\.00/);
   expect(v.html).toContain('href="/allocation?basis=INVESTED&amp;account=acc-2"');
@@ -275,6 +277,14 @@ test("Allocation: no position, and a position that no account holds", () => {
   expect(count(ofEmpty.html, "This account holds no position.")).toBe(2);
   expect(ofEmpty.html).not.toContain("No position is assigned to this account.");
   expect(html).not.toContain("account=UNASSIGNED");
+});
+
+// The position page does not exist: the asset dialog shows one asset. A link to the old route gives a not-found page.
+test("no page and no component links to the position route", () => {
+  expect(existsSync("src/app/(app)/positions")).toBe(false);
+  const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true })
+    .flatMap((entry) => (entry.isDirectory() ? files(`${dir}/${entry.name}`) : [`${dir}/${entry.name}`]));
+  for (const file of [...files("src/app"), ...files("src/components")]) expect(readFileSync(file, "utf8"), file).not.toContain("/positions");
 });
 
 test("no view imports an action", () => {

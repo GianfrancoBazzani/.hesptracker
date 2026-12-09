@@ -1,3 +1,4 @@
+import { getAssetDetailAction } from "@/app/actions/position";
 import { getSettings, getValueSeries, listActivity, type Period } from "@/core";
 import { OverviewView } from "@/components/views/overview-view";
 import { getDeps } from "@/lib/deps";
@@ -15,5 +16,5 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     getRequestPortfolio(), getValueSeries(deps, actor, { period }), listActivity(deps, actor, { limit: 5 }), getSettings(deps, actor),
   ]);
   const display = { now: deps.now().toISOString(), timeZone: settings.timeZone, locale: settings.locale };
-  return <OverviewView portfolio={portfolio} series={series} period={period} activity={activity.items} display={display} />;
+  return <OverviewView portfolio={portfolio} series={series} period={period} activity={activity.items} display={display} onLoadAsset={getAssetDetailAction} />;
 }

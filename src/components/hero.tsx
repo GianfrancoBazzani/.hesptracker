@@ -12,10 +12,10 @@ const periods: { value: Period; label: string }[] = [
 ];
 
 // Hero (STYLE.md 13.1). A period links to `${periodBase}?period=<period>`. With the pointer on the chart, it shows the value and the change of that point.
-export function Hero({ label, value, currency, dayChange, dayChangePct, series, period, periodBase, stats, note, noteTone = "muted", display }: {
+export function Hero({ label, value, currency, dayChange, dayChangePct, series, period, periodBase, stats, note, display }: {
   label: string; value: Amount | null; currency: string | null; dayChange: Amount | null; dayChangePct: Amount | null;
   series: ValueSeries; period: Period; periodBase: string; stats: { label: string; value: ReactNode }[];
-  note?: string; noteTone?: "muted" | "accent"; display: Display;
+  note?: string; display: Display;
 }) {
   const [index, setIndex] = useState<number | null>(null);
   const point = index === null ? null : series.points[index];
@@ -37,7 +37,7 @@ export function Hero({ label, value, currency, dayChange, dayChangePct, series, 
         </div>
         <Segmented label="Period" numeric value={period} options={periods.map((p) => ({ ...p, href: `${periodBase}?period=${p.value}` }))} />
       </div>
-      {note && <p className={`max-w-[68ch] ${noteTone === "accent" ? "text-accent-ink" : "text-ink-muted"}`}>{note}</p>}
+      {note && <p className="max-w-[68ch] text-ink-muted">{note}</p>}
       <Chart series={series} label={`Chart of ${label}`} locale={display.locale} onPoint={setIndex} />
       <StatRow stats={stats} />
     </section>

@@ -13,8 +13,10 @@ import { RelTime, relTime } from "./rel-time";
 import { Segmented } from "./segmented";
 import { StatRow } from "./stat-row";
 
-// What the Allocation page knows about the asset before the detail loads.
+// What the caller knows about the asset before the detail loads.
 export type AssetPreview = { assetId: string; symbol: string; name: string | null };
+// The read of the detail of one asset: a page gives the server action to the component that opens the dialog.
+export type LoadAsset = (assetId: string, period: Period) => Promise<ActionResult<AssetDetail>>;
 
 const PERIODS: { value: Period; label: string }[] = [
   { value: "1W", label: "1W" }, { value: "1M", label: "1M" }, { value: "YTD", label: "YTD" }, { value: "1Y", label: "1Y" }, { value: "ALL", label: "All" },
@@ -29,13 +31,14 @@ const head = "type-caption px-2 pb-1.5 font-normal text-ink-muted first:pl-3 las
 const cell = "px-2 py-2.5 align-middle transition-colors duration-100 group-hover:bg-bg-subtle first:rounded-l-md first:pl-3 last:rounded-r-md last:pr-3";
 const textLink = "type-small text-ink-muted transition-colors duration-100 hover:text-ink";
 
-// Asset dialog (STYLE.md 11.12): one asset of the Allocation page, with no change of page. It shows the
-// value of the position, the price and the average cost of a period, and three tabs. Each number comes
-// from the core (getAssetDetail). The period changes the chart only.
+// Asset dialog (STYLE.md 11.12): one asset, with no change of page. It is the one view of an asset: a
+// holding of the Overview page or of the Holdings page, an asset of the Allocation page, and a symbol of
+// the command palette open it. It shows the value of the position, the price and the average cost of a
+// period, and three tabs. Each number comes from the core (getAssetDetail). The period changes the chart only.
 export function AssetDetailModal({ asset, onClose, onLoad, initialDetail = null, display }: {
   asset: AssetPreview | null;                       // null: the dialog is closed
   onClose: () => void;
-  onLoad?: (assetId: string, period: Period) => Promise<ActionResult<AssetDetail>>;
+  onLoad?: LoadAsset;
   initialDetail?: AssetDetail | null;               // a detail that the caller already has
   display: Display;
 }) {
@@ -185,7 +188,7 @@ export function AssetDetailModal({ asset, onClose, onLoad, initialDetail = null,
               <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`} className="flex flex-col gap-3">
                 {tab === "Overview" && (
                   <>
-                    {/* The same names and the same sequence as the position page. The unrealized P&L is above the chart. */}
+                    {/* The unrealized P&L is above the chart, thus it is not in this row. */}
                     <StatRow stats={[
                       { label: "Quantity", value: <Num value={toNum(p.quantity)} kind={qty} locale={locale} /> },
                       { label: "Average cost", value: <Num value={toNum(p.averageCost)} kind="price" locale={locale} /> },
@@ -240,8 +243,6 @@ export function AssetDetailModal({ asset, onClose, onLoad, initialDetail = null,
             </div>
           </>
         )}
-
-        <Link href={`/positions/${asset.assetId}`} onClick={onClose} className={`${textLink} self-start`}>Open the position page</Link>
       </div>
     </dialog>
   );

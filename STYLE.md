@@ -462,7 +462,8 @@ The page scrolls. Nothing is sticky, except a dialog and the command palette.
 | Allocation | Title with the basis control, the total, and the notes. By asset class and by asset, side by side. By account |
 | Activity | Filters. The full activity list. The ledger |
 | Agents | The agent list. The detail of one agent opens in its own page |
-| Position | Hero for the position. Its chart. Its transactions. Agent notes about it |
+
+An asset has no page of its own: the asset dialog (section 11.12) shows one asset on the page where the human is.
 
 A new page uses the same column and at most four blocks.
 
@@ -646,6 +647,7 @@ Rules: no zebra stripes. Eight rows at most on the Overview. One sort; the sorte
 - `bg-raised`, border `1px line-strong`, `radius-xl`, padding 8px.
 - Field on top: no border, height 48px, placeholder `Ask an agent, find a symbol, or run a command`.
 - Groups with `type-caption` headers: `Agents`, `Symbols`, `Pages`, `Commands`.
+- A symbol opens the asset dialog (section 11.12) on the page where the human is. It does not change the page.
 - Item: height 40px, padding `0 12px`, `radius-md` (the palette is 20px with 8px padding, so items may be 12px at most). Active item: `bg-selection`.
 - `@reb …` goes to that agent. Other free text goes to the default agent.
 
@@ -663,11 +665,12 @@ Rules: no zebra stripes. Eight rows at most on the Overview. One sort; the sorte
 ### 11.12 Dialog
 
 - Confirmation dialog: to confirm a destructive action. Width `min(480px, 100vw - 32px)`, centered, `bg-raised`, border `1px line-strong`, `radius-xl`, padding 28px, gap 20px, scrim `bg-scrim`. `type-title`, one or two sentences in `ink-muted`, then the buttons on the right.
-- Asset dialog: one asset of the Allocation page, with no change of page. Width `min(740px, 100vw - 32px)`, max height `90dvh` with its own scroll, centered, `bg-raised`, border `1px line-strong`, `radius-xl`, padding 28px (20px on a phone), gap 24px, scrim `bg-scrim`.
-  - In sequence: the name in `type-title`, then the ticker (`type-num-strong`, `ink`), the class, and the price source in `ink-muted`. The value in `type-num-xl` with the currency one time, the change pill, and the period control. The chart (section 14.2). The tabs. A text link to the position page.
-  - One `✕` button closes it. `⎋` and a click on the scrim close it too. There is no second close button. When the dialog opens, the focus is on the name.
+- Asset dialog: one asset, with no change of page. It is the one view of an asset: there is no position page. A row of the holdings (the Overview page and the Holdings page), an asset of the Allocation page, and a symbol of the command palette open it. Width `min(740px, 100vw - 32px)`, max height `90dvh` with its own scroll, centered, `bg-raised`, border `1px line-strong`, `radius-xl`, padding 28px (20px on a phone), gap 24px, scrim `bg-scrim`.
+  - In sequence: the name in `type-title`, then the ticker (`type-num-strong`, `ink`), the class, and the price source in `ink-muted`. The value in `type-num-xl` with the currency one time, the change pill, and the period control. The chart (section 14.2). The tabs.
+  - One `✕` button closes it. `⎋` and a click on the scrim close it too. There is no second close button. When the dialog opens, the focus is on the name. When it closes, the focus goes back to the control that opened it.
+  - The control that opens it from a row is a button with the ticker, not a link: the dialog has no address. A click on the other parts of the row opens it too.
   - Tabs: `type-button`, a `line` hairline below, and a `2px ink` line below the active tab. `←` and `→` change the tab. Do not use amber for the active tab (section 11.3).
-  - The `Overview` tab is a stat row (section 11.8) with a maximum of eight figures. It uses the names of the position page, and it does not repeat a figure that is above the chart. Values in the base currency have no code (section 5.3).
+  - The `Overview` tab is a stat row (section 11.8) with a maximum of eight figures. It does not repeat a figure that is above the chart. Values in the base currency have no code (section 5.3).
   - A change of the period keeps the last chart on the screen until the new chart loads.
 
 ### 11.13 Empty state and loading
@@ -802,11 +805,11 @@ When the pointer moves over the chart, the hero number shows the value at that p
 | Weight | `type-num`, `ink-muted`; `accent-ink` when outside its target band, with the target in the tooltip | Right |
 | Today | `type-num`, signed, `up` or `down` | Right |
 
-P&L, quantity, price, and cost are on the position page.
+P&L, quantity, price, and cost are in the asset dialog (section 11.12). A click on a row opens it.
 
 ### 13.3 Allocation and ledger
 
-- Allocation lives on the rebalancer's page and on position pages: a list of class, actual weight, target in `ink-muted`, drift signed; drift outside the band in `accent-ink`. A donut and the warm gold allocation palette are permitted only on the Allocation page (section 14.3).
+- Allocation lives on the rebalancer's page: a list of class, actual weight, target in `ink-muted`, drift signed; drift outside the band in `accent-ink`. A donut and the warm gold allocation palette are permitted only on the Allocation page (section 14.3).
 - The Allocation page shows the parts of the portfolio, with no target. Its top summary sits on `bg-bg-subtle` (`radius-lg`) and holds the stat row only: the donuts below it show the composition. Each breakdown block has an interactive donut (section 14.3) and a synchronized list (section 11.7): the group with a dot in its slice token, the weight in `type-num` `ink`, with a bar before it on the same line (56px by 4px, track `line`, fill in the slice token, hidden on a phone), and the value in `type-num` `ink-muted`. The first column takes the free width, so the two number columns stay together on the right. The rows are in the sequence of the value, the largest first, and the header `Weight` is `ink`. The header of the value column names the basis: `Value USD`, or `Invested USD`. The row of the selected account has `bg-selection`. A click on an asset row or on its slice opens the asset dialog (section 11.12).
 - Ledger (Activity page): first line a pill for the type (`Buy` up, `Sell` down; other types as plain `ink-muted` text: `Dividend`, `Fee`, `Deposit`), the symbol, the quantity. Second line the date and the source (`Broker`, `Manual`, `◆ IMP`). The amount on the right.
 
@@ -844,7 +847,7 @@ Only the Allocation page has a donut (section 13.3). It shows the parts of one t
 5. A group with no value, or with the value 0, has no slice. With no slice, the ring is `bg-subtle`.
 6. Each row of the list starts with a dot of 8px in the slice token of its slice. A row with no slice keeps the space of the dot. A row after row 8 uses `slice-8`.
 7. The list is the text alternative. The donut has `role="img"` and a label, for example `Chart of the allocation by asset`.
-8. The pointer on a slice, or the pointer or the focus on a row, makes one slice active: its stroke is 28px, the center shows it, and its row has `bg-bg-subtle`. The other slices do not change. No slice is dimmed, and no text becomes amber (section 3.5, rule 7). The pointer on the slice `Other` marks each row that is a part of it. A click on an asset slice opens the asset dialog; a click with a modifier key on the ticker of a row opens the position page.
+8. The pointer on a slice, or the pointer or the focus on a row, makes one slice active: its stroke is 28px, the center shows it, and its row has `bg-bg-subtle`. The other slices do not change. No slice is dimmed, and no text becomes amber (section 3.5, rule 7). The pointer on the slice `Other` marks each row that is a part of it. A click on an asset slice opens the asset dialog.
 9. The slice tokens are only for the slices, the dots, the weight bars, and the line of a chart (`slice-1`, sections 14.1 and 14.2). Do not use them for text.
 
 ---
@@ -1398,4 +1401,5 @@ The search checks run with `pnpm check:style` (`scripts/check-style.mjs`). They 
 | 2026-12-09 | Warm gold-to-stone categorical palette (`slice-1`..`slice-8`), interactive Allocation donuts, and the asset dialog | Monochrome rings made the Allocation page too sober. Deriving an 8-step gold-to-stone scale from `--accent` adds warmth and distinction while staying cohesive. Bidirectional donut/list hover and a click-to-inspect asset dialog with the price and the average cost let the user explore holdings without leaving the page |
 | 2026-12-09 | Review of the Allocation design. A signal color is not a hover state. The active slice is thicker, and no slice is dimmed. The asset dialog has one close control and no repeated figure, and it uses the names of the position page: `Average cost`, `Invested`, `Price`, `Weight`, `Operations` | Amber asks the human to decide: as a hover color it lost that meaning. A dimmed ring made the dark slices hard to see in the dark theme. One number had two names on two screens, and showed three times in one dialog. The average cost includes the fees, thus `Average unit price` was not the correct name |
 | 2026-12-09 | The summary of the Allocation page has no composition ribbon, and the center of a donut is empty at rest | The owner selected this. The ribbon showed the same composition as the donut `By asset` directly below it, and the count in the center repeated the count of the heading. Principle 1: less, then less again |
+| 2026-12-09 | There is no position page. The asset dialog is the one view of an asset: a row of the holdings, an asset of the Allocation page, and a symbol of the command palette open it. The ticker of a row is a button, not a link | The owner asked for this. The position page and the asset dialog showed the same asset in two different ways, and a click on the same ticker did a different thing on the Overview page and on the Allocation page. Principle 1: less, then less again |
 | 2026-12-09 | The main chart has the style of the chart of the asset dialog: the line and its area are `slice-1`, and a line of text above the plot gives the low, the high, and the change of the period, or the date of a point | The owner asked for this. The Overview page and the position page had an `ink` line, and the asset dialog had a gold line: one product had two chart styles. The hero showed the value of a point and not its date, and no text on the screen gave the change of the period |

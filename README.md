@@ -1,4 +1,4 @@
-# hackaton-hesperides-taller-ai
+# .hesptracker
 
 Project for the Hespérides hackathon AI workshop (taller).
 

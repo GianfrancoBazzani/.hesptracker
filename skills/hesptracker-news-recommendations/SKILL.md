@@ -1,9 +1,9 @@
 ---
-name: hesptracker-rebalance
+name: hesptracker-news-recommendations
 description: Use when a user of .hespTracker asks what to change in the portfolio, asks for recommendations or a rebalance in the light of the news, or asks whether to buy, sell, or keep an asset that the portfolio holds.
 ---
 
-# .hespTracker rebalance
+# .hespTracker news recommendations
 
 ## Overview
 

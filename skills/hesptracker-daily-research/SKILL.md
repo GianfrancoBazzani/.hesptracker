@@ -67,7 +67,7 @@ Do not compare a number of a news item with a number of the tracker, and do not 
 
 ## A question about buying or selling
 
-Give the briefing, then say that the decision is the user's. For a recommendation for each asset, the skill `hesptracker-rebalance` gives it. If the user tells you about an operation that the user made, record it as the instructions of the .hespTracker MCP server say.
+Give the briefing, then say that the decision is the user's. For a recommendation for each asset, the skill `hesptracker-news-recommendations` gives it. If the user tells you about an operation that the user made, record it as the instructions of the .hespTracker MCP server say.
 
 ## Common mistakes
 

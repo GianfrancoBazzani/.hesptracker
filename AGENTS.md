@@ -41,7 +41,7 @@ Do not build a non-goal of the spec (section 2), or a pattern of `STYLE.md` that
 - No operation types other than BUY and SELL.
 - No more than one currency for each user.
 - No exchange other than Kraken.
-- No target weights, no drift, and no rebalancer in the server. The skill `hesptracker-rebalance` lets the agent of the user recommend a direction for each asset from the news, with no amount (see Skills).
+- No target weights, no drift, and no rebalancer in the server. The skill `hesptracker-news-recommendations` lets the agent of the user recommend a direction for each asset from the news, with no amount (see Skills).
 
 The product fails, even if it operates, if one of these anti-goals occurs:
 
@@ -99,7 +99,7 @@ scripts/
   record-yahoo-public.ts    records the fixtures of Yahoo Finance again (public market data, no key)
 skills/
   hesptracker-daily-research/  SKILL.md: the daily news of the assets of the user, for the agent of the user (see Skills)
-  hesptracker-rebalance/       SKILL.md: a recommendation for each asset from the news, with no amount, for the agent of the user (see Skills)
+  hesptracker-news-recommendations/  SKILL.md: a recommendation for each asset from the news, with no amount, for the agent of the user (see Skills)
 ```
 
 - `core/` does not import from `app/`, from `components/`, from `mcp/`, or from the web framework. A lint rule makes sure of this.
@@ -204,7 +204,7 @@ When you add a command, write it in this section in the same pull request.
 
 The skills of this repository are in `.agents/skills/`. `.claude/skills/` holds links to them. They come from `obra/superpowers`, and `skills-lock.json` records the commit of each skill. Do not edit the skill files by hand.
 
-The skills in `skills/` are for the agents of the users, not for the work on this repository: for example `hesptracker-daily-research` and `hesptracker-rebalance`. They add no code to the server, and they follow the rules of this file: an agent gives the numbers of the tracker and calculates none, the server gives no advice, and a recommendation of `hesptracker-rebalance` comes from the agent of the user, with its sources and no amount. Write or change one with the skill `writing-skills`: a test without the skill first, then the skill.
+The skills in `skills/` are for the agents of the users, not for the work on this repository: for example `hesptracker-daily-research` and `hesptracker-news-recommendations`. They add no code to the server, and they follow the rules of this file: an agent gives the numbers of the tracker and calculates none, the server gives no advice, and a recommendation of `hesptracker-news-recommendations` comes from the agent of the user, with its sources and no amount. Write or change one with the skill `writing-skills`: a test without the skill first, then the skill.
 
 Before you start a task, find out if a skill is applicable. If a skill is applicable, use it.
 

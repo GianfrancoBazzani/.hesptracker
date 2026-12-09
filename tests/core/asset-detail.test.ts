@@ -10,7 +10,7 @@ function operation(type: "BUY" | "SELL", quantity: string, unitPrice: string, ex
 }
 
 describe("computeAssetPriceSeries", () => {
-  it("tracks daily market price and running average unit price step changes, plus min/max summary", () => {
+  it("gives the price and the average cost of each day, and the low and the high of the period", () => {
     // Day 1: BUY 1 @ 100 (fee 10) -> qty 1, cost 110, avg 110.
     // Day 3: BUY 1 @ 150 (fee 0) -> qty 2, cost 260, avg 130.
     // Day 4: SELL 1 @ 180 -> qty 1, avg stays 130.
@@ -29,10 +29,10 @@ describe("computeAssetPriceSeries", () => {
     const result = computeAssetPriceSeries(ops, closes, "2026-01-01", "2026-01-04");
     expect(result.incomplete).toBe(false);
     expect(result.points).toEqual([
-      { date: "2026-01-01", price: "105", averageUnitPrice: "110" },
-      { date: "2026-01-02", price: "95", averageUnitPrice: "110" },
-      { date: "2026-01-03", price: "95", averageUnitPrice: "130" },
-      { date: "2026-01-04", price: "160", averageUnitPrice: "130" },
+      { date: "2026-01-01", price: "105", averageCost: "110" },
+      { date: "2026-01-02", price: "95", averageCost: "110" },
+      { date: "2026-01-03", price: "95", averageCost: "130" },
+      { date: "2026-01-04", price: "160", averageCost: "130" },
     ]);
     // start 105, end 160 -> change +55, changePct 55 / 105 * 100 = 52.38095238...
     // min 95, max 160.
@@ -44,7 +44,7 @@ describe("computeAssetPriceSeries", () => {
     expect(result.summary?.maxPrice).toBe("160");
   });
 
-  it("clears averageUnitPrice when fully sold and resumes on a subsequent buy", () => {
+  it("gives no average cost while the quantity is 0, and a new one after the next purchase", () => {
     const ops = [
       operation("BUY", "1", "100", "2026-01-01T10:00:00.000Z"),
       operation("SELL", "1", "120", "2026-01-02T10:00:00.000Z"),
@@ -52,7 +52,7 @@ describe("computeAssetPriceSeries", () => {
     ];
     const closes = new Map<string, Amount>([["2026-01-01", "100"], ["2026-01-04", "140"]]);
     const result = computeAssetPriceSeries(ops, closes, "2026-01-01", "2026-01-04");
-    expect(result.points.map((p) => p.averageUnitPrice)).toEqual(["100", null, null, "140"]);
+    expect(result.points.map((p) => p.averageCost)).toEqual(["100", null, null, "140"]);
   });
 
   it("returns null summary and sets incomplete when held with no closes", () => {
@@ -61,8 +61,8 @@ describe("computeAssetPriceSeries", () => {
     expect(result.incomplete).toBe(true);
     expect(result.summary).toBeNull();
     expect(result.points).toEqual([
-      { date: "2026-01-01", price: null, averageUnitPrice: "100" },
-      { date: "2026-01-02", price: null, averageUnitPrice: "100" },
+      { date: "2026-01-01", price: null, averageCost: "100" },
+      { date: "2026-01-02", price: null, averageCost: "100" },
     ]);
   });
 });
@@ -99,7 +99,7 @@ describe("getAssetDetail", () => {
     // Total qty = 4, total cost = 105 + 315 = 420 -> avgCost = 105, invested = 420.
     // Price on Jan 4 = 130 -> marketValue = 520, unrealized = +100.
     // Performance % = 100 / 420 * 100 = 23.8095238...
-    // Total fees = 20, firstActivityAt = 2026-01-01T10:00:00.000Z, operationsCount = 2.
+    // Total fees = 20, firstOperationAt = 2026-01-01T10:00:00.000Z, operationsCount = 2.
     // Accounts: Main (1/4 = 25%, invested 105, value 130), Vault (3/4 = 75%, invested 315, value 390).
     const written = await write(
       human,
@@ -112,7 +112,7 @@ describe("getAssetDetail", () => {
     expect(detail.currency).toBe("EUR");
     expect(detail.period).toBe("ALL");
     expect(detail.totalFees).toBe("20");
-    expect(detail.firstActivityAt).toBe("2026-01-01T10:00:00.000Z");
+    expect(detail.firstOperationAt).toBe("2026-01-01T10:00:00.000Z");
     expect(detail.operationsCount).toBe(2);
     expect(detail.position.averageCost).toBe("105");
     expect(detail.position.marketValue).toBe("520");
@@ -147,8 +147,30 @@ describe("getAssetDetail", () => {
     expect(detail.position.price).toBeNull();
     expect(detail.performancePct).toBeNull();
     expect(detail.priceSeries.summary).toBeNull();
-    expect(detail.priceSeries.points.every((p) => p.price === null && p.averageUnitPrice === "505")).toBe(true);
+    expect(detail.priceSeries.points.every((p) => p.price === null && p.averageCost === "505")).toBe(true);
     expect(detail.accounts[0]).toMatchObject({ quantity: "2", invested: "1010", marketValue: null, weight: "100" });
+  });
+
+  it("gives no amount of an account if an account sold more than it bought", async () => {
+    await seedPrice(deps, { source: "KRAKEN", symbol: "BTC", currency: "EUR", date: "2026-01-04", close: "130" });
+    deps.clock.set("2026-01-04T10:00:00Z");
+    const { human } = await makeUser(deps, { baseCurrency: "EUR" });
+    const main = await createAccount(deps, human, { platformName: "Kraken", name: "Main" });
+    const vault = await createAccount(deps, human, { platformName: "Kraken", name: "Vault" });
+    // Main buys 2 at 100. Vault sells 0.5 that it did not buy: its quantity is -0.5, and the position is 1.5.
+    const written = await write(
+      human,
+      op({ accountId: main.id, quantity: "2", unitPrice: "100", executedAt: "2026-01-01T10:00:00Z" }),
+      op({ accountId: vault.id, type: "SELL", quantity: "0.5", unitPrice: "120", executedAt: "2026-01-03T10:00:00Z" }),
+    );
+    const detail = await getAssetDetail(deps, human, { assetId: written.operations[0].asset.id });
+    // 1.5 × 130 = 195. The position has its value, but the tracker cannot say which account holds it:
+    // the amounts of each account are not known. They are not 0.
+    expect(detail.position).toMatchObject({ quantity: "1.5", marketValue: "195" });
+    expect(detail.accounts).toEqual([
+      { accountId: main.id, accountName: "Main", platformName: "Kraken", quantity: "2", invested: null, marketValue: null, weight: null },
+      { accountId: vault.id, accountName: "Vault", platformName: "Kraken", quantity: "-0.5", invested: null, marketValue: null, weight: null },
+    ]);
   });
 
   it("rejects an invalid period", async () => {

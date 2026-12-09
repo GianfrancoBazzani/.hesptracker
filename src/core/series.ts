@@ -13,7 +13,7 @@ import { addDays, dayAfter, dayBefore, utcDay } from "./time";
 
 export type Period = "1W" | "1M" | "YTD" | "1Y" | "ALL";
 
-const PERIODS: readonly Period[] = ["1W", "1M", "YTD", "1Y", "ALL"];
+export const PERIODS: readonly Period[] = ["1W", "1M", "YTD", "1Y", "ALL"];
 
 export type ValueSeries = {
   currency: string | null;
@@ -23,7 +23,7 @@ export type ValueSeries = {
 };
 
 // The closes of each asset, by asset id, then by UTC day.
-type Closes = Map<string, Map<string, Amount>>;
+export type Closes = Map<string, Map<string, Amount>>;
 
 // The value of each UTC day from fromDay to toDay, both included. The value of a day is the sum,
 // for each asset, of the quantity at the end of that UTC day (the rules of computePositions) times
@@ -60,7 +60,7 @@ export function computeValueSeries(
 }
 
 // The close of the most recent day on or before the day, or null. `closes` is sorted by day.
-function closeOnOrBefore(closes: [string, Amount][], day: string): Amount | null {
+export function closeOnOrBefore(closes: [string, Amount][], day: string): Amount | null {
   let low = 0;
   let high = closes.length;
   while (low < high) {
@@ -124,7 +124,7 @@ export async function getValueSeries(deps: Deps, actor: Actor, input: { period: 
 
 // The first day of the period that ends on toDay: 1W is 7 days, 1M 30 days, 1Y 365 days, YTD
 // starts on 1 January of the year of toDay, ALL on the day of the first operation.
-function periodStart(period: Period, toDay: string, firstDay: string): string {
+export function periodStart(period: Period, toDay: string, firstDay: string): string {
   switch (period) {
     case "1W":
       return addDays(toDay, -6);
@@ -141,7 +141,7 @@ function periodStart(period: Period, toDay: string, firstDay: string): string {
 
 // The stored closes that the days from fromDay to toDay need: the closes of those days (one query
 // for all the assets), and for each asset the most recent close before fromDay.
-async function loadCloses(deps: Deps, assetIds: string[], currency: string, fromDay: string, toDay: string): Promise<Closes> {
+export async function loadCloses(deps: Deps, assetIds: string[], currency: string, fromDay: string, toDay: string): Promise<Closes> {
   const closes: Closes = new Map(assetIds.map((id) => [id, new Map<string, Amount>()]));
   for (const assetId of assetIds) {
     const before = await getLatestPriceRow(deps.db, assetId, currency, dayBefore(fromDay));

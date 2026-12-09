@@ -117,7 +117,7 @@ Rules:
 | Token | Class | Dark | Light | Use |
 | --- | --- | --- | --- | --- |
 | `bg` | `bg-bg` | `#0B0C0E` | `#F4F5F6` | Background of every page |
-| `bg-subtle` | `bg-bg-subtle` | `#131518` | `#EBECEE` | A row under the pointer. The track of a segmented control. A resolved proposal. Key hint chips |
+| `bg-subtle` | `bg-bg-subtle` | `#131518` | `#EBECEE` | A row under the pointer. The track of a segmented control. A resolved proposal. Key hint chips. The summary of the Allocation page (section 13.3) |
 | `raised` | `bg-raised` | `#181A1F` | `#FFFFFF` | Fields. Menus, the command palette, dialogs, tooltips, notices. The active option of a segmented control. The change list inside a proposal |
 | `hover` | `bg-hover` | `#1F2228` | `#E3E4E7` | A secondary, quiet, or agent button under the pointer |
 | `selection` | `bg-selection` | `#322717` | `#F7E3C5` | Selected text. The active item of a menu or the palette. The row of the selected account in an allocation list (section 13.3) |
@@ -176,6 +176,7 @@ Rules:
 4. An error is red. A warning is amber. There is no info color.
 5. Links are `ink` or `ink-muted` with no underline.
 6. On a wash, the text is the strong value of the same signal: `text-up` on `bg-up-wash`.
+7. A signal color is never a hover state or a selection state. The pointer changes a background (`bg-subtle`, `hover`, `selection`), not a hue. Amber text always means that the human must look.
 
 ### 3.6 Contrast
 
@@ -224,11 +225,11 @@ Some users can not tell green from red. Never show up or down with color alone: 
 
 ### 3.7 Allocation palette
 
-A restrained 8-step warm gold-to-stone categorical scale derived from the app's amber accent. Used only for slices, dots, inline weight bars on the Allocation page, and the price evolution line (`slice-1`) in the asset detail modal. Steps alternate lightness and saturation so neighboring slices stay distinct in both themes without introducing clashing hues.
+A restrained 8-step warm gold-to-stone categorical scale derived from the app's amber accent. Used only for slices, dots, inline weight bars on the Allocation page, and the price line (`slice-1`) of the asset dialog. Steps alternate lightness and saturation so neighboring slices stay distinct in both themes without introducing clashing hues.
 
 | Token | Class | Dark | Light | Use |
 | --- | --- | --- | --- | --- |
-| `slice-1` | `bg-slice-1` / `stroke-slice-1` | `#FFB547` | `#D98916` | Lead slice (largest weight). Asset price evolution curve |
+| `slice-1` | `bg-slice-1` / `stroke-slice-1` | `#FFB547` | `#D98916` | Slice 1, the largest weight. The price line of the asset dialog |
 | `slice-2` | `bg-slice-2` / `stroke-slice-2` | `#C78A2C` | `#EBB93E` | Slice 2 |
 | `slice-3` | `bg-slice-3` / `stroke-slice-3` | `#E8D382` | `#9E6310` | Slice 3 |
 | `slice-4` | `bg-slice-4` / `stroke-slice-4` | `#8F7339` | `#C9A44E` | Slice 4 |
@@ -238,6 +239,8 @@ A restrained 8-step warm gold-to-stone categorical scale derived from the app's 
 | `slice-8` | `bg-slice-8` / `stroke-slice-8` | `#4E4C46` | `#B8B5AD` | Slice 8 and `Other` |
 
 These tokens are graphics only, never text colors. Every slice has a matching text row in the list with its label, weight, and value.
+
+Measured on `bg`, the scale goes from 2.28:1 (`slice-8`) to 13.11:1 (`slice-3`) in the dark theme, and from 1.67:1 (`slice-2`) to 5.26:1 (`slice-5`) in the light theme. Some steps are below 3:1. That is allowed because the list gives each group as text, and a gap of 2px separates two slices. Never use a slice color as the only sign of a value.
 
 ---
 
@@ -275,7 +278,7 @@ Rules:
 | `type-num` | Plex Mono | 14px / 22px | 400 | 0 | Numbers in rows |
 | `type-num-strong` | Plex Mono | 14px / 22px | 600 | 0 | Ticker symbols, callsigns |
 | `type-num-lg` | Plex Mono | 18px / 26px | 400 | 0 | Figures in the stat row |
-| `type-num-xl` | Plex Mono | 28px / 34px | 400 | -0.02em | Prominent totals in summary bands and detail modals |
+| `type-num-xl` | Plex Mono | 28px / 34px | 400 | -0.02em | The total of the summary of the Allocation page, and the value of the asset dialog |
 | `type-num-sm` | Plex Mono | 12px / 16px | 400 | 0 | Axis labels, key hints, times |
 | `type-logo` | Martian Mono, width 112.5 | 12px / 16px | 500 | 0.08em | The logotype, uppercase |
 
@@ -574,7 +577,7 @@ Every component below uses only semantic tokens, so it needs no change between t
 
 ### 11.3 Segmented control
 
-Used for periods, filters, and the theme control of the settings.
+Used for periods, filters, and the theme control of the settings. An option is a link, a radio input of a form, or a button that changes a state of the page with no navigation (the period of the asset dialog).
 
 | Part | Rule |
 | --- | --- |
@@ -658,7 +661,12 @@ Rules: no zebra stripes. Eight rows at most on the Overview. One sort; the sorte
 ### 11.12 Dialog
 
 - Confirmation dialog: to confirm a destructive action. Width `min(480px, 100vw - 32px)`, centered, `bg-raised`, border `1px line-strong`, `radius-xl`, padding 28px, gap 20px, scrim `bg-scrim`. `type-title`, one or two sentences in `ink-muted`, then the buttons on the right.
-- Detail dialog (asset modal): to inspect one asset's price evolution, average unit price, overview metrics, activities, and accounts without leaving the Allocation page. Width `min(740px, 100vw - 32px)`, max height `90vh`, centered, `bg-raised`, border `1px line-strong`, `radius-xl`, padding 28px, scrim `bg-scrim`. Header has the asset name, ticker, class, and a `✕` close button (`⎋` and backdrop click also close it). Tabs use a `line` bottom hairline with a `2px accent` indicator on the active tab.
+- Asset dialog: one asset of the Allocation page, with no change of page. Width `min(740px, 100vw - 32px)`, max height `90dvh` with its own scroll, centered, `bg-raised`, border `1px line-strong`, `radius-xl`, padding 28px (20px on a phone), gap 24px, scrim `bg-scrim`.
+  - In sequence: the name in `type-title`, then the ticker (`type-num-strong`, `ink`), the class, and the price source in `ink-muted`. The value in `type-num-xl` with the currency one time, the change pill, and the period control. The chart (section 14.2). The tabs. A text link to the position page.
+  - One `✕` button closes it. `⎋` and a click on the scrim close it too. There is no second close button. When the dialog opens, the focus is on the name.
+  - Tabs: `type-button`, a `line` hairline below, and a `2px ink` line below the active tab. `←` and `→` change the tab. Do not use amber for the active tab (section 11.3).
+  - The `Overview` tab is a stat row (section 11.8) with a maximum of eight figures. It uses the names of the position page, and it does not repeat a figure that is above the chart. Values in the base currency have no code (section 5.3).
+  - A change of the period keeps the last chart on the screen until the new chart loads.
 
 ### 11.13 Empty state and loading
 
@@ -797,7 +805,7 @@ P&L, quantity, price, and cost are on the position page.
 ### 13.3 Allocation and ledger
 
 - Allocation lives on the rebalancer's page and on position pages: a list of class, actual weight, target in `ink-muted`, drift signed; drift outside the band in `accent-ink`. A donut and the warm gold allocation palette are permitted only on the Allocation page (section 14.3).
-- The Allocation page shows the parts of the portfolio, with no target. Its top summary sits on `bg-bg-subtle` (`radius-lg`) with the stat row and a thin (`6px`) horizontal composition ribbon using `slice-1` to `slice-8`. Each breakdown block has an interactive donut (section 14.3) and a synchronized list (section 11.7): the group with a dot in its slice token, the weight in `type-num` `ink` paired with a thin proportional bar, and the value in `type-num` `ink-muted`. The rows are in the sequence of the value, the largest first, and the header `Weight` is `ink`. The header of the value column names the basis: `Value USD`, or `Invested USD`. The row of the selected account has `bg-selection`. Clicking an asset row or its donut slice opens the asset detail modal (section 11.12).
+- The Allocation page shows the parts of the portfolio, with no target. Its top summary sits on `bg-bg-subtle` (`radius-lg`) with the stat row and a thin (`6px`) horizontal composition ribbon using `slice-1` to `slice-8`. Each breakdown block has an interactive donut (section 14.3) and a synchronized list (section 11.7): the group with a dot in its slice token, the weight in `type-num` `ink`, with a bar before it on the same line (56px by 4px, track `line`, fill in the slice token, hidden on a phone), and the value in `type-num` `ink-muted`. The first column takes the free width, so the two number columns stay together on the right. The rows are in the sequence of the value, the largest first, and the header `Weight` is `ink`. The header of the value column names the basis: `Value USD`, or `Invested USD`. The row of the selected account has `bg-selection`. A click on an asset row or on its slice opens the asset dialog (section 11.12).
 - Ledger (Activity page): first line a pill for the type (`Buy` up, `Sell` down; other types as plain `ink-muted` text: `Dividend`, `Fee`, `Deposit`), the symbol, the quantity. Second line the date and the source (`Broker`, `Manual`, `◆ IMP`). The amount on the right.
 
 ---
@@ -817,7 +825,7 @@ P&L, quantity, price, and cost are on the position page.
 ### 14.2 Other charts
 
 - A comparison is a second line in `ink-muted`, 1px, dashed `4 3`. Never more than two lines.
-- Asset price evolution (asset detail modal): the market price line uses `slice-1` (1.5px, flat area fill `slice-1` at 12%, no gradient), and the average unit price is drawn on the same y-axis as an orthogonal step line in `ink-muted` (1.5px, dashed `5 3`). High and low price hairlines sit at the top and bottom in `line` with right-aligned `type-num-sm` `ink-muted` labels.
+- Asset price (asset dialog): the price line is `slice-1`, 1.5px, with a flat area of `slice-1` at 12% below it. The average cost is a second line on the same value axis: `ink-muted`, 1.5px, dashed `5 3`. It is a line of steps, because the average cost changes only on the day of an operation. A line of text above the plot is the key and holds each value: the price and the average cost of the last point, then `Low`, `High`, and `Change` of the period. With the pointer or the arrow keys on the plot, the key shows the values of that point, and the date replaces the low, the high, and the change. There is no value label on the plot and no tooltip. The time labels and the point marks follow section 14.1.
 - Bars (P&L by month) use `up` and `down` fills, 2px gap, `radius-xs` on the top corners. Only on detail pages.
 - Every chart has a text alternative: start, end, change, high, and low. The text alternative of a donut is its list.
 
@@ -825,15 +833,15 @@ P&L, quantity, price, and cost are on the position page.
 
 Only the Allocation page has a donut (section 13.3). It shows the parts of one total.
 
-1. One ring, 176px wide, with a stroke of 22px. No labels on the ring itself and no separate legend block; the hollow center shows a calm summary at rest (item count) and switches on hover or focus to the active slice's label, weight (`accent-ink`), and formatted value (`ink-muted`).
+1. One ring, 176px wide, with a stroke of 22px. No label on the ring, and no legend block. At rest, the center shows the count of the list (`type-num-lg`) and a caption (`type-caption`, `ink-muted`). With an active slice, it shows the label of the slice (`type-num-strong` for a ticker), its weight (`type-num-lg`, `ink`), and its full value (`type-num-sm`, `ink-muted`). The center is `aria-hidden`: the list gives the same text.
 2. A maximum of eight slices, in the sequence of the list: the largest first, from the top, clockwise. If the list has the row `Other`, it is slice 8.
 3. The slices use the warm gold-to-stone categorical scale `slice-1` to `slice-8` (section 3.7), defined for both themes in `globals.css`.
 4. A gap of 2px separates two slices. One slice is the full ring, with no gap.
 5. A group with no value, or with the value 0, has no slice. With no slice, the ring is `bg-subtle`.
 6. Each row of the list starts with a dot of 8px in the slice token of its slice. A row with no slice keeps the space of the dot. A row after row 8 uses `slice-8`.
 7. The list is the text alternative. The donut has `role="img"` and a label, for example `Chart of the allocation by asset`.
-8. Hovering or focusing a slice highlights that slice (stroke expands by 4px, other slices dim to 30% opacity in 100ms), updates the center readout, and highlights the matching row in the list. Hovering a row highlights its slice in the donut. Clicking an asset slice opens the asset detail modal.
-9. The slice tokens are only for slices, dots, inline weight bars, and the modal price curve. Do not use them for text.
+8. The pointer on a slice, or the pointer or the focus on a row, makes one slice active: its stroke is 28px, the center shows it, and its row has `bg-bg-subtle`. The other slices do not change. No slice is dimmed, and no text becomes amber (section 3.5, rule 7). The pointer on the slice `Other` marks each row that is a part of it. A click on an asset slice opens the asset dialog; a click with a modifier key on the ticker of a row opens the position page.
+9. The slice tokens are only for the slices, the dots, the weight bars, the ribbon of the summary, and the price line of the asset dialog. Do not use them for text.
 
 ---
 
@@ -1383,4 +1391,5 @@ The search checks run with `pnpm check:style` (`scripts/check-style.mjs`). They 
 | 2026-12-09 | One donut is permitted: the donut of the Allocation page, in eight tints of `ink` | The owner asked for charts of the allocation. A ring shows the parts of a total at one look. A hue still never shows a category: the sequence and the dots connect a row to its slice |
 | 2026-12-09 | On a phone, an allocation list hides the value column and keeps the weight column | The weight is the subject of the Allocation page |
 | 2026-12-09 | Below 1024px, the main links are in the bottom bar | `Allocation` is the fifth link. With five links, the header needs 767px, and the page scrolled sideways below a viewport of about 800px. With four links, it already scrolled sideways from 640px to about 708px |
-| 2026-12-09 | Warm gold-to-stone categorical palette (`slice-1`..`slice-8`), interactive Allocation donuts, and asset detail modal | Monochrome rings made the Allocation page too sober. Deriving an 8-step gold-to-stone scale from `--accent` adds warmth and distinction while staying cohesive. Bidirectional donut/list hover and a click-to-inspect asset modal with price evolution + average unit price let the user explore holdings without leaving the page |
+| 2026-12-09 | Warm gold-to-stone categorical palette (`slice-1`..`slice-8`), interactive Allocation donuts, and the asset dialog | Monochrome rings made the Allocation page too sober. Deriving an 8-step gold-to-stone scale from `--accent` adds warmth and distinction while staying cohesive. Bidirectional donut/list hover and a click-to-inspect asset dialog with the price and the average cost let the user explore holdings without leaving the page |
+| 2026-12-09 | Review of the Allocation design. A signal color is not a hover state. The active slice is thicker, and no slice is dimmed. The asset dialog has one close control and no repeated figure, and it uses the names of the position page: `Average cost`, `Invested`, `Price`, `Weight`, `Operations` | Amber asks the human to decide: as a hover color it lost that meaning. A dimmed ring made the dark slices hard to see in the dark theme. One number had two names on two screens, and showed three times in one dialog. The average cost includes the fees, thus `Average unit price` was not the correct name |

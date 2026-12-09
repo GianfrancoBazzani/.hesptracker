@@ -3,10 +3,11 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Allocation, AllocationBasis, AssetDetail, Period } from "@/core";
 import { AllocationBlock, type AllocationBlockItem } from "../allocation-block";
+import { classLabel } from "../asset-class";
 import { AssetDetailModal, type AssetPreview } from "../asset-detail-modal";
 import { BlockHeading } from "../block-heading";
 import type { ActionResult, Display } from "../display";
-import { MAX_SLICES, sliceBarClass } from "../donut";
+import { MAX_SLICES, sliceFill } from "../donut";
 import { EmptyState } from "../empty-state";
 import { Num, toNum } from "../num";
 import { Segmented } from "../segmented";
@@ -14,14 +15,6 @@ import { StatRow } from "../stat-row";
 
 const UNASSIGNED = "UNASSIGNED";   // the key of the row of the positions with no account (allocation design 5.1)
 const NAMED = 8;                   // a sentence names a maximum of eight symbols
-
-// An asset class in sentence case (STYLE.md 4.3): `REAL_ESTATE` shows as `Real estate`. `ETF` is an
-// abbreviation, so it stays in capitals.
-function classLabel(label: string): string {
-  if (label === "ETF") return label;
-  const words = label.replaceAll("_", " ").toLowerCase();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
 
 // The Allocation page (STYLE.md 13.3, 14.3). Each number comes from the core: the view only shows it.
 export function AllocationView({
@@ -157,7 +150,7 @@ export function AllocationView({
               {ribbonSegments.map((seg) => (
                 <div
                   key={seg.key}
-                  className={`h-full first:rounded-l-full last:rounded-r-full ${sliceBarClass(seg.index)}`}
+                  className={`h-full first:rounded-l-full last:rounded-r-full ${sliceFill(seg.index)}`}
                   style={{ width: `${Number(seg.weight)}%` }}
                 />
               ))}
@@ -195,8 +188,7 @@ export function AllocationView({
               other={a.byClass.other}
               showAll={showAll}
               locale={locale}
-              centerCount={a.byClass.rows.length}
-              centerCaption={a.byClass.rows.length === 1 ? "class" : "classes"}
+              rest={{ count: a.byClass.rows.length, caption: a.byClass.rows.length === 1 ? "class" : "classes" }}
             />
           )}
         </section>
@@ -213,8 +205,7 @@ export function AllocationView({
               other={a.byAsset.other}
               showAll={showAll}
               locale={locale}
-              centerCount={a.byAsset.rows.length}
-              centerCaption={a.byAsset.rows.length === 1 ? "asset" : "assets"}
+              rest={{ count: a.byAsset.rows.length, caption: a.byAsset.rows.length === 1 ? "asset" : "assets" }}
               onInspect={openAsset}
             />
           )}
@@ -233,8 +224,7 @@ export function AllocationView({
             showAll={showAll}
             locale={locale}
             selectedKey={a.scope?.accountId}
-            centerCount={a.byAccount.rows.length}
-            centerCaption={a.byAccount.rows.length === 1 ? "account" : "accounts"}
+            rest={{ count: a.byAccount.rows.length, caption: a.byAccount.rows.length === 1 ? "account" : "accounts" }}
           />
           {!market && !a.scope && (
             <p className="max-w-[68ch] text-ink-muted">

@@ -402,6 +402,7 @@ The provenance mark is the check of the human. The agent writes without a stop, 
   - A warning does not stop it.
   - It skips an order in a different currency (see 6.4).
   - It skips an order that fails the validation (see Errors below).
+  - **[Decided]** It skips a margin order (an order with leverage), with the reason `margin order`. The tracker has no model for a margin position: as a spot trade, such an order gives a wrong quantity and a wrong result.
   - It adds one activity item for each run, and no item for each write (see 8.1).
 - **Idempotent.** A second sync of the same orders writes nothing, because the pair (account id, external id) is unique.
 - **Resumable.** The cursor makes each run short. This is the answer to the time limit of a scheduled job.

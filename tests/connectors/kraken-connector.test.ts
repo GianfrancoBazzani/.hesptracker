@@ -93,6 +93,24 @@ describe("Kraken connector", () => {
     expect(await connector.checkAndGetRecent(creds, 1)).toHaveLength(1);
   });
 
+  // The tracker has no model for a margin position. A margin order as a spot trade gives a wrong
+  // quantity and a wrong result, thus the connector marks it, and the sync skips and counts it.
+  // Kraken gives descr.leverage: "none" for a spot order, and the ratio (for example "5:1") for a margin order.
+  it("marks a margin order as unsupported, and not a spot order with the leverage none", async () => {
+    const withLeverage = (b: URLSearchParams) => {
+      const body = JSON.parse(normal(b));
+      for (const [id, order] of Object.entries<{ descr: { leverage?: string } }>(body.result.closed)) {
+        if (id === "OTEST3-CCCCC-CCCCCC") order.descr.leverage = "5:1";
+        if (id === "OTEST1-AAAAA-AAAAAA") order.descr.leverage = "none";
+      }
+      return JSON.stringify(body);
+    };
+    const { connector } = connectorWith({ privateRoute: withLeverage });
+    const page = await connector.getClosedOrdersAfter(creds, null, 4);
+    expect(page.orders.find((o) => o.externalId === "OTEST3-CCCCC-CCCCCC")!.unsupported).toBe("margin order");
+    expect(page.orders.find((o) => o.externalId === "OTEST1-AAAAA-AAAAAA")!.unsupported).toBeUndefined();
+  });
+
   it("stops with CONNECTOR_UNAVAILABLE, and marks no order unsupported, if Kraken gives an error list in a 200 answer", async () => {
     const err = await connectorWith({ pairs: "public-asset-pairs-error" }).connector.getClosedOrdersAfter(creds, null, 4).catch((e) => e);
     expect(err).toMatchObject({ code: "CONNECTOR_UNAVAILABLE", message: "Kraken did not answer. Try again later." });

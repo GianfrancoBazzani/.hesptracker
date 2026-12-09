@@ -162,7 +162,7 @@ The sync reads the closed orders of your Kraken account with a read-only API key
 
 The key goes in through the Settings page only: no tool of the agent gets or gives a key, thus never paste it in a conversation. The tracker encrypts the key and its private key (AES-256-GCM, with the current key of `ENCRYPTION_KEYS`) before the write. No page, tool result, activity item, or log line shows them. To change the key, remove the connection and connect again.
 
-A sync writes each new closed order once, as an operation of the account, and adds one activity item with the counts. It skips an order in a currency that is not your base currency, and an order that the tracker cannot record. An order that your agent already recorded (the same account, asset, type, and quantity, on the same day in your time zone) is not written again: the sync adopts the operation of the agent and gives it the values of Kraken. Three things start a sync:
+A sync writes each new closed order once, as an operation of the account, and adds one activity item with the counts. It skips an order in a currency that is not your base currency, and an order that the tracker cannot record: for example a margin order (an order with leverage), because the tracker has no model for a margin position. An order that your agent already recorded (the same account, asset, type, and quantity, on the same day in your time zone) is not written again: the sync adopts the operation of the agent and gives it the values of Kraken. Three things start a sync:
 
 - The daily job: the scheduler of Vercel calls `/api/jobs/sync` once a day (`vercel.json`), with the secret `CRON_SECRET`. It runs the sync of each connection.
 - The `Sync now` button of the connection in the Settings page.

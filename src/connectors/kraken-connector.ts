@@ -11,7 +11,7 @@ import type { ClosedOrder, Credentials, ExchangeConnector } from "./exchange-con
 
 type RawOrder = {
   status: string; closetm: number; vol_exec: string; price: string; fee: string; oflags?: string;
-  descr: { pair: string; type: "buy" | "sell" };
+  descr: { pair: string; type: "buy" | "sell"; leverage?: string };
 };
 type RawPage = { closed: Record<string, RawOrder>; count: number };
 
@@ -19,6 +19,15 @@ type RawPage = { closed: Record<string, RawOrder>; count: number };
 // not in the quote currency. The flag viqc (the volume of the request is in the quote currency) is
 // recordable: the real answers give vol_exec in the base currency, with cost = price × vol_exec.
 const UNSUPPORTED_FLAGS = ["fcib"];
+
+// A margin order: Kraken gives descr.leverage "none" for a spot order, and the ratio (for example
+// "5:1") for a margin order. The tracker has no model for a margin position: as a spot trade, such
+// an order gives a wrong quantity and a wrong result. An absent leverage is a spot order.
+const MARGIN_ORDER = "margin order";
+const isMargin = (raw: RawOrder) => {
+  const leverage = (raw.descr.leverage ?? "none").trim().toLowerCase();
+  return leverage !== "" && leverage !== "none";
+};
 
 // The text of a Kraken or CCXT error never goes to the caller. It stays in `cause` (the standard
 // property of an Error), for the log after `scrub`.
@@ -48,7 +57,7 @@ function toClosedOrder(exchange: kraken, externalId: string, raw: RawOrder): Clo
     fee: toAmount(D(raw.fee)),
     closedAt: new Date(closeTimeOf(raw).times(1000).floor().toNumber()).toISOString(),
   };
-  const unsupported = !known ? "unknown pair" : flag;
+  const unsupported = !known ? "unknown pair" : (flag ?? (isMargin(raw) ? MARGIN_ORDER : undefined));
   return unsupported ? { ...order, unsupported } : order;
 }
 

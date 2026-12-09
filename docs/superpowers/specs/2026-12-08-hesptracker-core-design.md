@@ -514,7 +514,7 @@ These patterns of `STYLE.md` need functions that are not in the first version:
 | Styles | Tailwind CSS 4 with the tokens of `STYLE.md`. No icon set and no styled component library. | Decided (`STYLE.md`) |
 | Authentication | Better Auth, GitHub provider, `@better-auth/mcp` plugin | Decided |
 | MCP | Official TypeScript SDK, HTTP transport | Proposal |
-| Database | SQLite through libSQL. A local file in development. A local file in development and in the Docker container. A hosted Turso database is possible. | Decided: SQLite, permanently. Proposal: libSQL and Turso. |
+| Database | SQLite through libSQL. A local file in development and in the Docker container. A hosted Turso database is possible. | Decided: SQLite, permanently. Proposal: libSQL and Turso. |
 | Database access | Drizzle, with its migrations | Decided |
 | Validation | Zod, for the tool inputs, the forms, and the environment variables | Proposal |
 | Exchange and prices | CCXT, for the Kraken private API and the Kraken public market data | Proposal |

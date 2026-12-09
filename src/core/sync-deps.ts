@@ -11,7 +11,7 @@ export type SyncDeps = Deps & {
 };
 
 // The Deps of a caller that gets only Deps, for example an MCP tool, as SyncDeps. The entry point
-// (the MCP route, a job route) gives SyncDeps; deps without the connectors or the key ring are an
+// (the MCP route, the scheduler) gives SyncDeps; deps without the connectors or the key ring are an
 // error of the code, not of the caller: the log gets it, and the caller gets INTERNAL.
 export function requireSyncDeps(deps: Deps): SyncDeps {
   const candidate = deps as Partial<SyncDeps>;

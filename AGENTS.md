@@ -86,7 +86,23 @@ src/
 
 ## Commands
 
-There are no commands at this time. Part 1 of the build adds the commands to install, run, test, and lint. When you add a command, write it in this section in the same pull request.
+Use Node.js 22 (`.nvmrc`) and pnpm (the version of the field `packageManager` of `package.json`, through `corepack enable`).
+
+| Command | What it does |
+| --- | --- |
+| `pnpm install` | Install the dependencies. CI uses `pnpm install --frozen-lockfile`. |
+| `pnpm dev` | Run the application on `http://localhost:3000`. It needs a `.env.local` (copy `.env.example`). |
+| `pnpm build` | Build the application. It needs the variables of `.env.example`. |
+| `pnpm test` | Run all the tests. |
+| `pnpm test tests/lib/env.test.ts` | Run one test file. |
+| `pnpm lint` | Run ESLint, with the boundary rule of the core. |
+| `pnpm typecheck` | Run the type check (`tsc --noEmit`). |
+| `pnpm db:generate` | Write a new migration in `src/db/migrations/` from the Drizzle schema (`drizzle-kit generate`). Commit the migration. |
+| `pnpm db:migrate` | Apply the migrations of `src/db/migrations/` to `DATABASE_URL` (`drizzle-kit migrate`). It reads `.env.local` if it exists. |
+
+Before each commit, run `pnpm lint`, `pnpm typecheck`, and `pnpm test`. CI also runs `pnpm build` with test values of the variables (`.github/workflows/ci.yml`).
+
+When you add a command, write it in this section in the same pull request.
 
 ## Stack
 

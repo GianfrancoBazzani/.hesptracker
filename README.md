@@ -41,6 +41,7 @@ The folder [`skills/`](skills/) holds skills for the agent that you connect. A s
 | Skill | Ask your agent |
 | --- | --- |
 | [`hesptracker-daily-research`](skills/hesptracker-daily-research/SKILL.md) | "Give me my daily research": the news of the last 48 hours about the assets that you hold, each with its source and date. The numbers come from the tracker; the briefing gives no advice to buy or sell. |
+| [`hesptracker-news-recommendations`](skills/hesptracker-news-recommendations/SKILL.md) | "What should I change in my portfolio, given today's news?": for each asset, reduce, increase, keep, or watch, with the news behind it and its source. The weights come from the tracker; there is no amount to buy or sell, and the tracker places no order. The recommendations come from your agent, not from a professional adviser. |
 
 To install a skill in Claude Code, copy its folder to `~/.claude/skills/`. The server makes no model call, thus it cannot send a briefing by itself: to get one each day, schedule it in your agent.
 

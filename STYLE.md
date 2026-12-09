@@ -120,7 +120,7 @@ Rules:
 | `bg-subtle` | `bg-bg-subtle` | `#131518` | `#EBECEE` | A row under the pointer. The track of a segmented control. A resolved proposal. Key hint chips |
 | `raised` | `bg-raised` | `#181A1F` | `#FFFFFF` | Fields. Menus, the command palette, dialogs, tooltips, notices. The active option of a segmented control. The change list inside a proposal |
 | `hover` | `bg-hover` | `#1F2228` | `#E3E4E7` | A secondary, quiet, or agent button under the pointer |
-| `selection` | `bg-selection` | `#322717` | `#F7E3C5` | Selected text. The active item of a menu or the palette |
+| `selection` | `bg-selection` | `#322717` | `#F7E3C5` | Selected text. The active item of a menu or the palette. The row of the selected account in an allocation list (section 13.3) |
 | `scrim` | `bg-scrim` | `#0B0C0E` at 72% | `#17181B` at 32% | Layer below a dialog |
 
 ### 3.3 Ink
@@ -214,6 +214,7 @@ Measured WCAG 2 ratios. Text must be 4.5:1 or more. Control borders must be 3:1 
 | `up` on `up-wash` | 8.10 | 5.29 |
 | `down` on `down-wash` | 5.99 | 5.21 |
 | `ink` on `selection` | 12.14 | 14.16 |
+| `ink-muted` on `selection` | 5.25 | 5.75 |
 | `ink` on `up-flash` | 11.94 | 12.41 |
 | `ink` on `down-flash` | 12.88 | 12.20 |
 
@@ -435,6 +436,7 @@ The page scrolls. Nothing is sticky, except a dialog and the command palette.
 | Page | Blocks, in order |
 | --- | --- |
 | Overview | Hero with chart and stats. Pending proposal. Holdings and agent activity |
+| Allocation | Title with the basis control, the total, and the notes. By asset class and by asset, side by side. By account |
 | Activity | Filters. The full activity list. The ledger |
 | Agents | The agent list. The detail of one agent opens in its own page |
 | Position | Hero for the position. Its chart. Its transactions. Agent notes about it |
@@ -445,9 +447,9 @@ A new page uses the same column and at most four blocks.
 
 | Width | Changes |
 | --- | --- |
-| 1024px or more | Two blocks side by side where the page has them |
-| 640px to 1023px | Blocks stack. The stat row has 2 columns |
-| Less than 640px | The header keeps the logotype and the ask button as `◆ Ask`. The main links move to a bottom bar. Tables hide the weight column |
+| 1024px or more | Two blocks side by side where the page has them. The main links are in the header |
+| 640px to 1023px | Blocks stack. The stat row has 2 columns. The main links are in a bottom bar |
+| Less than 640px | The header keeps the logotype and the ask button as `◆ Ask`. The main links are in a bottom bar. Tables hide the weight column. An allocation list keeps the weight column and hides the value column |
 
 ### 7.5 Sizes of controls
 
@@ -649,7 +651,7 @@ Rules: no zebra stripes. Eight rows at most on the Overview. One sort; the sorte
 
 ### 11.14 Header and footer
 
-- Header: 72px, bottom hairline. Logotype `type-logo`. Links `type-body`, gap 24px, current `ink`, others `ink-muted`. Then the ask button. No theme control: it is in settings.
+- Header: 72px, bottom hairline. Logotype `type-logo`. Links `type-body`, gap 24px, current `ink`, others `ink-muted`. Then the ask button. No theme control: it is in settings. Below 1024px the links are in a bottom bar: 56px, top hairline, `bg`, the links spread with `justify-content: space-around`. The footer and a notice stay above it.
 - Footer: top hairline, `type-caption`, `ink-muted`. `●` in `up` and `MCP connected · 3 agents`, or `○` in `down` and `MCP offline`. The time on the right in `type-num-sm`.
 
 ---
@@ -778,7 +780,8 @@ P&L, quantity, price, and cost are on the position page.
 
 ### 13.3 Allocation and ledger
 
-- Allocation lives on the rebalancer's page and on position pages: a list of class, actual weight, target in `ink-muted`, drift signed; drift outside the band in `accent-ink`. No pie, no donut, no colored stacked bar.
+- Allocation lives on the rebalancer's page and on position pages: a list of class, actual weight, target in `ink-muted`, drift signed; drift outside the band in `accent-ink`. No pie and no colored stacked bar. A donut is permitted only on the Allocation page (section 14.3).
+- The Allocation page shows the parts of the portfolio, with no target. Each of its blocks has a donut (section 14.3) and a list (section 11.7): the group with a dot in the tint of its slice, the weight in `type-num` `ink`, and the value in `type-num` `ink-muted`. The rows are in the sequence of the value, the largest first, and the header `Weight` is `ink`. The header of the value column names the basis: `Value USD`, or `Invested USD`. The row of the selected account has `bg-selection`.
 - Ledger (Activity page): first line a pill for the type (`Buy` up, `Sell` down; other types as plain `ink-muted` text: `Dividend`, `Fee`, `Deposit`), the symbol, the quantity. Second line the date and the source (`Broker`, `Manual`, `◆ IMP`). The amount on the right.
 
 ---
@@ -799,7 +802,28 @@ P&L, quantity, price, and cost are on the position page.
 
 - A comparison is a second line in `ink-muted`, 1px, dashed `4 3`. Never more than two lines.
 - Bars (P&L by month) use `up` and `down` fills, 2px gap, `radius-xs` on the top corners. Only on detail pages.
-- Every chart has a text alternative: start, end, change, high, and low.
+- Every chart has a text alternative: start, end, change, high, and low. The text alternative of a donut is its list.
+
+### 14.3 Donut
+
+Only the Allocation page has a donut (section 13.3). It shows the parts of one total.
+
+1. One ring, 160px wide, with a stroke of 24px. No label on the ring, no legend block, no number in the center.
+2. A maximum of eight slices, in the sequence of the list: the largest first, from the top, clockwise. If the list has the row `Other`, it is slice 8.
+3. The slices are tints of `ink`, with the same opacity steps in the two themes. No hue (section 3.5).
+
+| Slice | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Opacity of `ink` | 100% | 85% | 72% | 60% | 50% | 42% | 35% | 28% |
+
+4. A gap of 2px separates two slices. One slice is the full ring, with no gap.
+5. A group with no value, or with the value 0, has no slice. With no slice, the ring is `bg-subtle`.
+6. Each row of the list starts with a dot of 8px in the tint of its slice. A row with no slice keeps the space of the dot. A row after row 8 has the tint of slice 8.
+7. The list is the text alternative. The donut has `role="img"` and a label, for example `Chart of the allocation by asset`.
+8. The donut does not react to the pointer.
+9. The tints are only for the slices and the dots. Do not lower the opacity of text (section 3.3).
+
+The lightest tint on `bg` is 2.21:1 in the dark theme and 1.84:1 in the light theme. That is allowed because the list gives each group as text, with its weight and its value.
 
 ---
 
@@ -1315,3 +1339,6 @@ The search checks run with `pnpm check:style` (`scripts/check-style.mjs`). They 
 | 2026-12-09 | No theme control in the header. The theme is in settings and on `⇧⌘L` | The owner asked for this (issue 19). The user changes the theme rarely, and the header stays calm |
 | 2026-12-09 | A line of code uses the full width of the column, as the fields do. Only prose has the limit of 68 characters | The owner asked for this (issue 20). The command to connect an agent broke in the middle of the host name, and the blocks of the settings had different right edges |
 | 2026-12-09 | The favicon is the emoji `📈` in an SVG file. It is the one emoji of the app | The owner asked for this (issue 21). The tab had no mark. An SVG with one character needs no image file and no icon set |
+| 2026-12-09 | One donut is permitted: the donut of the Allocation page, in eight tints of `ink` | The owner asked for charts of the allocation. A ring shows the parts of a total at one look. A hue still never shows a category: the sequence and the dots connect a row to its slice |
+| 2026-12-09 | On a phone, an allocation list hides the value column and keeps the weight column | The weight is the subject of the Allocation page |
+| 2026-12-09 | Below 1024px, the main links are in the bottom bar | `Allocation` is the fifth link. With five links, the header needs 767px, and the page scrolled sideways below a viewport of about 800px. With four links, it already scrolled sideways from 640px to about 708px |

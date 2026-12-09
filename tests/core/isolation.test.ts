@@ -5,6 +5,7 @@ import {
   addOperations,
   deleteUserAccount,
   getActivityItem,
+  getAllocation,
   getPortfolio,
   getPosition,
   getValueSeries,
@@ -214,6 +215,7 @@ describe("the isolation of the users", () => {
     expect(await listAccounts(deps, B.human)).toEqual([]);
     expect((await getValueSeries(deps, B.human, { period: "ALL" })).points).toEqual([]);
     expect(await listConnections(deps, B.human)).toEqual([]);
+    expect(await getAllocation(deps, B.human, {})).toMatchObject({ total: "0", byAsset: { rows: [] }, byAccount: { rows: [] }, byPlatform: { rows: [] } });
     expect(await listConnections(deps, B.agent)).toEqual([]);
 
     // calls with the identifiers of user A fail and change nothing
@@ -240,6 +242,9 @@ describe("the isolation of the users", () => {
     await expect(addConnection(deps, B.human, { apiKey: "a", apiSecret: "b", accountId: A.accountId })).rejects.toMatchObject({
       code: "ACCOUNT_NOT_FOUND",
     });
+    // The account of user A is not an account of user B: no allocation of it, for the human and for the agent.
+    for (const actor of [B.human, B.agent])
+      await expect(getAllocation(deps, actor, { accountId: A.accountId })).rejects.toMatchObject({ code: "ACCOUNT_NOT_FOUND" });
 
     // each tool, through runTool with the agent of user B and the identifiers of user A
     const argsWithIdsOfA: Record<string, unknown> = {
@@ -254,11 +259,13 @@ describe("the isolation of the users", () => {
       void_operation: { operationId: A.operationId },
       restore_operation: { operationId: A.voidedOperationId },
       get_portfolio: {},
+      get_allocation: { accountId: A.accountId },
       get_sync_status: {},
       sync_now: { connectionId: connectionIdOfA },
     };
     expect(Object.keys(argsWithIdsOfA).sort()).toEqual(tools.map((t) => t.name).sort()); // a new tool needs its case
     for (const t of tools) expect(JSON.stringify(await runTool(deps, B.agent, t.name, argsWithIdsOfA[t.name])), t.name).not.toContain(A.marker);
+    expect((await runTool(deps, B.agent, "get_allocation", { accountId: A.accountId })).content[0].text).toMatch(/^ACCOUNT_NOT_FOUND: /);
     // The sync tools: the connection of user A is not found, and user B has no connection.
     expect((await runTool(deps, B.agent, "sync_now", { connectionId: connectionIdOfA })).content[0].text).toMatch(/^NOT_FOUND: /);
     expect((await runTool(deps, B.agent, "get_sync_status", {})).structuredContent).toEqual({ connections: [] });

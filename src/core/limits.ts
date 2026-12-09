@@ -21,3 +21,7 @@ export const READ_REFRESH_BUDGET_MS = 3000;
 // One call to the price provider, and the tries of a call that fails with a network error.
 export const PROVIDER_TIMEOUT_MS = 10000;
 export const PROVIDER_TRIES = 3;
+
+// The rows of one list of the allocation that a block shows. A longer list also gives the row
+// `Other`: the sum of the rows after row ALLOCATION_ROWS - 1.
+export const ALLOCATION_ROWS = 8;

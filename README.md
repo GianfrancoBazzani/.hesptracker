@@ -45,8 +45,8 @@ flowchart LR
 
     subgraph App["One Next.js app, in one Docker container"]
         AUTH["Better Auth<br/>GitHub sign-in,<br/>OAuth for the agents"]
-        MCP["MCP server<br/>/api/mcp, 10 tools"]
-        UI["Dashboard<br/>Overview, Holdings, Activity,<br/>Agents, Settings"]
+        MCP["MCP server<br/>/api/mcp, 11 tools"]
+        UI["Dashboard<br/>Overview, Allocation, Holdings,<br/>Activity, Agents, Settings"]
         JOBS["Daily jobs<br/>03:00 UTC prices<br/>04:00 UTC Kraken sync"]
         CORE["Core: all the rules<br/>checks, average cost, positions,<br/>activity record, undo"]
         DB[("SQLite<br/>operations, activity,<br/>prices")]

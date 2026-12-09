@@ -18,7 +18,7 @@ import { getSettingsRow, setBaseCurrencyIfNull } from "@/db/queries/settings";
 import { isPriceSource, type AssetSource } from "@/providers/price-provider";
 import { addActivity, type OperationChange, type OperationSnapshot } from "../activity";
 import type { Actor, AgentActor } from "../actor";
-import { findManualAsset, resolveProviderAsset } from "../assets";
+import { ASSET_CLASS_HINT, findManualAsset, resolveProviderAsset } from "../assets";
 import type { Amount } from "../decimal";
 import type { Deps } from "../deps";
 import { CoreError } from "../errors";
@@ -472,7 +472,7 @@ async function resolveManualAssets(
       fail(
         candidate,
         "ASSET_DETAILS_REQUIRED",
-        `The MANUAL asset ${symbol} is new. Give its name and its assetClass, for example STOCK, or call search_assets to find an asset that exists.`,
+        `The MANUAL asset ${symbol} is new. Give its name and its assetClass, or call search_assets to find an asset that exists. ${ASSET_CLASS_HINT}`,
       );
     else candidate.assetId = assetId;
   }

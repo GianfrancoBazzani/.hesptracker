@@ -181,3 +181,28 @@ export const sampleSyncDetail: ActivityDetail = {
     operation({ id: "op-s2", type: "SELL", quantity: "0.1", amount: "4000", origin: "SYNC", agentCallsign: null, activityId: "act-s3" }),
   ],
 };
+
+// The Allocation page: three accounts with holdings and one empty account. Sample data, not real portfolio data.
+const platform = (name: string) => ({ id: `plat-${name}`, name, slug: name.toLowerCase() });
+export const sampleAllocationAccounts: AccountView[] = [
+  { id: "acc-1", name: "Main", platform: platform("Kraken") },
+  { id: "acc-2", name: "Broker <b>x</b>", platform: platform("Broker one") },
+  { id: "acc-3", name: "Vault", platform: platform("Swissquote") },
+  { id: "acc-4", name: "Empty", platform: platform("Swissquote") },
+];
+
+// BTC is in Main, ETH is half in Main and half in the broker account, and GOLD (no price) is in Vault.
+// Each position has 2 units, the invested amount 200, and, with a price, the market value 300.
+export const sampleAllocationPortfolio: Portfolio = {
+  currency: "EUR", asOf: NOW,
+  positions: [
+    positionOf("BTC"),
+    positionOf("ETH", { byAccount: [{ accountId: "acc-1", accountName: "Main", quantity: "1" }, { accountId: "acc-2", accountName: "Broker <b>x</b>", quantity: "1" }] }),
+    positionOf("GOLD", {
+      asset: { id: "asset-GOLD", source: "MANUAL", symbol: "GOLD", name: "Gold <i>fund</i>", assetClass: "ETF" },
+      price: null, priceAt: null, marketValue: null, weight: null, dayChange: null, dayChangePct: null, unrealized: null,
+      byAccount: [{ accountId: "acc-3", accountName: "Vault", quantity: "2" }],
+    }),
+  ],
+  totals: totals("600", true),
+};

@@ -1,5 +1,6 @@
 import { addOperationsTool } from "./add_operations";
 import { createAccountTool } from "./create_account";
+import { getAllocationTool } from "./get_allocation";
 import { getContextTool } from "./get_context";
 import { getPortfolioTool } from "./get_portfolio";
 import { getSyncStatusTool } from "./get_sync_status";
@@ -13,7 +14,7 @@ import { voidOperationTool } from "./void_operation";
 export type { ToolDef, ToolOutput } from "./tool-def";
 
 // The tools of the MCP server (spec 7.4), in the sequence of the instructions, then the two tools
-// of the sync (plan 3).
+// of the sync (plan 3). get_allocation is after get_portfolio.
 export const tools: ToolDef<unknown, object>[] = [
   getContextTool,
   searchAssetsTool,
@@ -23,6 +24,7 @@ export const tools: ToolDef<unknown, object>[] = [
   voidOperationTool,
   restoreOperationTool,
   getPortfolioTool,
+  getAllocationTool,
   getSyncStatusTool,
   syncNowTool,
 ];

@@ -55,7 +55,7 @@ The product fails, even if it operates, if one of these anti-goals occurs:
 1. **Code computes, the model interprets.** Each number that the user sees comes from a deterministic function. A model never calculates, estimates, or recalls one.
 2. **The server makes no model call.** The server holds no key of a model provider. The model is in the agent of the user.
 3. **The core holds all the rules.** The core must run and be tested without an agent. It does not import the web framework or the MCP SDK. It does not read a cookie.
-4. **The other layers are thin.** The MCP layer, the pages, and the job routes hold no rules and do not query the database directly. Each MCP tool calls one core function.
+4. **The other layers are thin.** The MCP layer, the pages, and the scheduler hold no rules and do not query the database directly. Each MCP tool calls one core function.
 5. **MCP is the only door for an agent.** An agent reads and changes the portfolio only through the MCP tools.
 6. **One write path.** The agents, the human, and the sync change the portfolio through the same core functions. The spec lists the exceptions for the sync (section 8.2).
 7. **The actor comes from the entry point.** The session cookie, the OAuth token, or the sync run gives the actor. No tool has a user id or an agent id as an input.
@@ -67,7 +67,7 @@ The product fails, even if it operates, if one of these anti-goals occurs:
 
 ## Structure of the source
 
-Part 1 of the build is built: Tasks 1 to 16 of plan 1. Part 3 is built: Tasks 1 to 8 of plan 3. Only the checks by hand on the deploy wait for the owner (`README.md`). The lines below also say which folders plans 2 and 3 fill.
+Part 1 of the build is built: Tasks 1 to 16 of plan 1. Part 3 is built: Tasks 1 to 8 of plan 3. Only the checks by hand on the deploy wait for the owner (spec, section 12). The lines below also say which folders plans 2 and 3 fill.
 
 ```
 src/
@@ -78,9 +78,11 @@ src/
   db/migrations/   SQL that `pnpm db:generate` writes; do not edit it by hand
   providers/       price provider interface, Kraken implementation through CCXT, retry on a network error
   mcp/             server.ts (one MCP server for each request, with the instructions of instructions.ts), run-tool.ts (parse; count the rate limit and record the call in one transaction (R32); run; complete the record), tools/ (one file for each tool; each calls one core function)
-  app/             Next.js routes: Sign-in and Consent pages, api/auth, api/mcp, the OAuth metadata routes, api/jobs/prices (the price job) and api/jobs/sync (the sync job), each with the secret `CRON_SECRET`, actions/exchanges.ts (the server actions of the exchange connections), globals.css
-  lib/             env validation, Better Auth configuration (auth.ts) and its client for the pages (auth-client.ts), allowlist, the one Db of the application (db.ts), getDeps, getSyncDeps (sync-deps.ts: the Kraken connector and the key ring of `ENCRYPTION_KEYS`), logger, session, job-auth.ts (the check of the secret of a job route)
+  app/             Next.js routes: Sign-in and Consent pages, api/auth, api/mcp, the OAuth metadata routes, actions/exchanges.ts (the server actions of the exchange connections), globals.css
+  lib/             env validation, Better Auth configuration (auth.ts) and its client for the pages (auth-client.ts), allowlist, the one Db of the application (db.ts), getDeps, getSyncDeps (sync-deps.ts: the Kraken connector and the key ring of `ENCRYPTION_KEYS`), logger, session, scheduler.ts (the timers of the daily jobs: the price job each day at 03:00 UTC and the sync job each day at 04:00 UTC, only while the server runs; a missed time is not done later)
   proxy.ts         sends a page request with no session cookie to the Sign-in page; it does not verify the session: a page with data of the user calls requireHumanActor()
+  instrumentation.ts  the `register` function of Next.js: when the server starts, it loads instrumentation-node.ts on the Node.js runtime only
+  instrumentation-node.ts  the start of the Node.js server: it stops the process if the environment is not valid, then it starts the scheduler of the daily jobs (`lib/scheduler.ts`)
   connectors/      exchange-connector.ts (the interface), kraken-connector.ts (the closed orders of Kraken through CCXT, read-only); a connector does not write to the database
   components/      the UI components of STYLE.md (plan 2); exchanges-block.tsx (the Exchanges block of the Settings page, plan 3)
 tests/
@@ -125,6 +127,8 @@ Use Node.js 22.18 or later (`.nvmrc` holds `22`, CI uses Node 22, and `engines.n
 | `pnpm check:style` | The search checks of `STYLE.md` section 16.7 on `src/app` and `src/components` |
 | `pnpm db:generate` | Write a new migration in `src/db/migrations/` from the Drizzle schema (`drizzle-kit generate`). Commit the migration. |
 | `pnpm db:migrate` | Apply the migrations of `src/db/migrations/` to `DATABASE_URL`, then the seed (`tsx src/db/migrate-cli.ts`). The seed adds the platform Kraken if it is absent. It reads `.env.local` if it exists. |
+| `docker build -t hesptracker .` | Build the Docker image (`Dockerfile`): it installs the dependencies and runs `pnpm build` with test values of the variables. No secret goes in the image, and `.dockerignore` keeps each `.env` file and each local database out of it. |
+| `docker run --env-file .env.local -e DATABASE_URL=file:/data/hesptracker.db -v hesptracker-data:/data -p 3000:3000 hesptracker` | Run the image on `http://localhost:3000`. The container applies the migrations and the seed at each start, then runs the build. The database is a SQLite file in the volume `/data`. The scheduler of the daily jobs runs in the server, thus in the container. |
 
 Before each commit, run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm check:style`. CI also runs `pnpm build` with test values of the variables (`.github/workflows/ci.yml`).
 
@@ -142,7 +146,7 @@ When you add a command, write it in this section in the same pull request.
 | Validation | Zod |
 | Exchange and prices | CCXT |
 | Tests and CI | Vitest, GitHub Actions |
-| Deploy | Vercel |
+| Deploy | A Docker image (`Dockerfile`) |
 
 - Do not copy code from Ghostfolio. Ghostfolio has the AGPL-3.0 license. We use its ideas only.
 - Add a dependency only if it is necessary, and give the reason in the pull request.
@@ -188,7 +192,7 @@ When you add a command, write it in this section in the same pull request.
 - Secrets come from environment variables. The application validates them at the start. A `.env.example` file lists them.
 - Do not write a secret, a token, or an exchange key to a log.
 - An exchange key goes in through the settings page only. It is encrypted before the write. No tool, page, log, or trace gives it back.
-- The public routes are only the sign-in page, the auth routes, and the OAuth metadata routes. A job route needs its secret.
+- The public routes are only the sign-in page, the auth routes, and the OAuth metadata routes.
 
 ## Skills
 

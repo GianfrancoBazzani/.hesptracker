@@ -97,8 +97,5 @@ function jsonRpcError(status: number, message: string, headers: Record<string, s
   });
 }
 
-// A sync_now call can run for SYNC_BUDGET_MS (45 seconds), within this maximum of the function.
-export const maxDuration = 60;
-
 export const POST = handle;
 export const GET = handle;

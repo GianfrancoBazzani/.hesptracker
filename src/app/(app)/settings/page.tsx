@@ -8,9 +8,6 @@ import { getDeps } from "@/lib/deps";
 import { env } from "@/lib/env";
 import { requireHumanActor } from "@/lib/session";
 
-// A sync of the button can run for SYNC_BUDGET_MS (plan 3, Task 6).
-export const maxDuration = 60;
-
 export default async function SettingsPage() {
   const actor = await requireHumanActor();
   const deps = getDeps();

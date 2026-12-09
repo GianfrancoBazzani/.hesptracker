@@ -39,5 +39,4 @@ jobs:
           DATABASE_URL: file:/tmp/hesptracker-ci-build.db
           DATABASE_AUTH_TOKEN: "" # not necessary for a local file
           ENCRYPTION_KEYS: "1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-          CRON_SECRET: ci-cron-secret-0123456789
           GITHUB_ALLOWLIST: "*" # all users can register

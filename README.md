@@ -63,6 +63,8 @@ flowchart LR
     CORE --> DB
     CORE -- "prices" --> KPUB
     CORE -- "closed orders" --> KPRIV
+    DB ~~~ KPUB
+    DB ~~~ KPRIV
 
     classDef agent fill:#ede9fe,stroke:#7c3aed,color:#1f1f1f
     classDef core fill:#dbeafe,stroke:#2563eb,stroke-width:3px,color:#1f1f1f

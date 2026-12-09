@@ -259,11 +259,13 @@ describe("the isolation of the users", () => {
       void_operation: { operationId: A.operationId },
       restore_operation: { operationId: A.voidedOperationId },
       get_portfolio: {},
+      get_allocation: { accountId: A.accountId },
       get_sync_status: {},
       sync_now: { connectionId: connectionIdOfA },
     };
     expect(Object.keys(argsWithIdsOfA).sort()).toEqual(tools.map((t) => t.name).sort()); // a new tool needs its case
     for (const t of tools) expect(JSON.stringify(await runTool(deps, B.agent, t.name, argsWithIdsOfA[t.name])), t.name).not.toContain(A.marker);
+    expect((await runTool(deps, B.agent, "get_allocation", { accountId: A.accountId })).content[0].text).toMatch(/^ACCOUNT_NOT_FOUND: /);
     // The sync tools: the connection of user A is not found, and user B has no connection.
     expect((await runTool(deps, B.agent, "sync_now", { connectionId: connectionIdOfA })).content[0].text).toMatch(/^NOT_FOUND: /);
     expect((await runTool(deps, B.agent, "get_sync_status", {})).structuredContent).toEqual({ connections: [] });

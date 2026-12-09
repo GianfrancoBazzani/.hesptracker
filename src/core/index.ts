@@ -1,7 +1,7 @@
 // The public names of the core (plan 1, "Contract for parts 2 and 3"), for the pages, the MCP layer, and
 // plans 2 and 3. Another layer can also import a submodule of the core directly.
 export type { Actor, AgentActor } from "./actor";
-export type { Amount } from "./decimal";
+export { roundAmount, type Amount } from "./decimal";
 export type { Deps, Logger, LogFields } from "./deps";
 export { CoreError, type ErrorCode } from "./errors";
 export {
@@ -22,7 +22,7 @@ export type { OperationView } from "./operations/read";
 export { recordToolCall } from "./trace";
 export { getSettings, initTimeZone, updateSettings, type Settings } from "./settings";
 export { createAccount, createAccountInTx, listAccounts, type AccountView } from "./accounts";
-export { searchAssets, type AssetMatch } from "./assets";
+export { ASSET_CLASS_HINT, searchAssets, type AssetMatch } from "./assets";
 export {
   checkAgentAccess,
   getConsentClient,

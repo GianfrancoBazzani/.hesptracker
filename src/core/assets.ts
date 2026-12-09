@@ -12,6 +12,12 @@ import { CoreError } from "./errors";
 // global; a MANUAL asset belongs to one user, and no other user sees it.
 export type AssetMatch = { source: AssetSource; symbol: string; name: string; assetClass: string };
 
+// The advice for the class of a new MANUAL asset (allocation design 5.3). The core accepts any text:
+// the list is advice, with the words that the price providers give (STOCK, ETF, FUND for Yahoo, CRYPTO
+// for Kraken), so that the allocation by asset class has one group for each kind of asset.
+export const ASSET_CLASS_HINT =
+  "The assetClass is one of CRYPTO, STOCK, ETF, FUND, BOND, COMMODITY, REAL_ESTATE, CASH, OTHER: the words of search_assets. The class of an asset cannot change later.";
+
 // The matches of the catalogue first (the global assets, and the MANUAL assets of the user only),
 // then the matches of each configured price provider in the base currency of the user, with no
 // duplicate. If one provider fails, the others and the catalogue still return their matches.

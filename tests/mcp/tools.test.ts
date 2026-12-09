@@ -6,7 +6,7 @@ import { rawQuery } from "@/db/raw";
 import { INSTRUCTIONS } from "@/mcp/instructions";
 import { runTool } from "@/mcp/run-tool";
 import { tools } from "@/mcp/tools";
-import { makeAccount, makeAgent, makeTestDeps, makeUser, op, type TestDeps } from "../helpers";
+import { makeAccount, makeAgent, makeTestDeps, makeUser, op, seedPrice, type TestDeps } from "../helpers";
 import { k, makeConnection, makeSyncTestDeps, type SyncTestDeps } from "../sync-helpers";
 
 // The MCP tools, called as the route calls them: runTool with an agent actor (spec 7.4, 7.5).
@@ -47,10 +47,11 @@ describe("the MCP tools", () => {
     return String(row.oauth_client_id);
   }
 
-  it("declares the ten tools, and no input has a user id or an agent id", () => {
+  it("declares the eleven tools, and no input has a user id or an agent id", () => {
     expect(tools.map((t) => t.name).sort()).toEqual([
       "add_operations",
       "create_account",
+      "get_allocation",
       "get_context",
       "get_portfolio",
       "get_sync_status",
@@ -135,6 +136,75 @@ describe("the MCP tools", () => {
     expect((await runTool(deps, agentWithIncompleteDot, "get_portfolio", {})).content[0].text).toMatch(
       new RegExp("DOT.*Record the missing purchase", "s"), // the flag s: "." also matches a line end
     );
+  });
+
+  // The allocation by asset class shows the class that the agent gave, and no function corrects it
+  // (allocation design 5.3): the hints give the words of the classes of search_assets.
+  it("tells the agent the asset classes of a new MANUAL asset", async () => {
+    const add = tools.find((t) => t.name === "add_operations")!;
+    expect(JSON.stringify(z.toJSONSchema(add.inputSchema))).toMatch(/one of CRYPTO, STOCK, ETF, FUND, BOND, COMMODITY, REAL_ESTATE, CASH, OTHER/);
+    const noDetails = await runTool(deps, agent, "add_operations", {
+      requestId: "r-class",
+      operations: [op({ accountId, asset: { source: "MANUAL", symbol: "GLD" } })],
+    });
+    expect(noDetails.content[0].text).toMatch(/ASSET_DETAILS_REQUIRED: .*one of CRYPTO, STOCK, ETF, FUND, BOND, COMMODITY, REAL_ESTATE, CASH, OTHER: the words of search_assets\. The class of an asset cannot change later\./);
+  });
+
+  it("gives the allocation with its basis, each row, and the positions with no price", async () => {
+    // A user with an account and no operation: each list says so, and an account with no holding has the value 0.
+    const none = (await runTool(deps, agent, "get_allocation", {})).content[0].text;
+    expect(none).toContain("Total: 0. Positions with a value: 0.");
+    expect(none).toMatch(/^By asset class:\n- none\nBy asset:\n- none$/m);
+    expect(none).toContain(`- Main on Kraken: 0 (account id ${accountId})`);
+
+    // 2 BTC at 30000 = 60000, and 10 GLD (MANUAL, no price) at 300 = 3000. The total invested is 63000.
+    const gld = { source: "MANUAL", symbol: "GLD", name: "Gold fund", assetClass: "COMMODITY" } as const;
+    const written = await addOperations(deps, agent, {
+      requestId: "alloc",
+      operations: [op({ accountId, quantity: "2", unitPrice: "30000" }), op({ accountId, asset: gld, quantity: "10", unitPrice: "300" })],
+    });
+    if (written.status !== "written") throw new Error(`The write gave ${JSON.stringify(written)}`);
+    await seedPrice(deps, { source: "KRAKEN", symbol: "BTC", currency: "EUR", date: "2026-12-08", close: "40000", fetchedAt: deps.now().toISOString() });
+
+    const tool = tools.find((t) => t.name === "get_allocation");
+    expect(tool?.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: true });
+    expect(tool?.description).toContain("the tracker records no cash balance and no transfer between accounts");
+    expect(tool?.description).toContain("Tell the user the basis of the numbers");
+    expect(INSTRUCTIONS).toMatch(/call get_allocation\. Do not add or divide the values of get_portfolio/);
+
+    // The invested amount: all the positions, and the text says that it is the cost.
+    const res = await runTool(deps, agent, "get_allocation", { basis: "INVESTED" });
+    expect(res.isError).toBeUndefined();
+    // The structured result is exact: 60000 ÷ 63000 × 100 and 3000 ÷ 63000 × 100, with 18 decimals.
+    expect(res.structuredContent).toMatchObject({
+      basis: "INVESTED", total: "63000", unpriced: { symbols: ["GLD"] },
+      byClass: { rows: [{ weight: "95.238095238095238095" }, { weight: "4.761904761904761905" }] },
+    });
+    const text = res.content[0].text;
+    expect(text).toMatch(/^Allocation in EUR at 2026-12-08T10:00:00\.000Z, by invested amount \(the cost of the positions, not their market value\), for all the accounts\.$/m);
+    expect(text).toContain("Total: 63000. Positions with a value: 2.");
+    expect(text).toContain("Positions with no price: GLD (invested 3000).");
+    // The text gives each amount with two decimals, so that the agent does not round. A class names its assets.
+    expect(text).toContain("- CRYPTO: 60000, 95.24 %, positions 1 (BTC)");
+    expect(text).toContain("- COMMODITY: 3000, 4.76 %, positions 1 (GLD)");
+    expect(text).toMatch(/- BTC \(BTC\): 60000, 95\.24 % \(asset id [^)]+\)/);
+    expect(text).toContain(`- Main on Kraken: 63000, 100 % (account id ${accountId})`);
+    expect(text).toMatch(/^By platform, always for all the accounts:\n- Kraken: 63000, 100 %$/m);
+    expect(text).toContain("An account or a platform has its part, by quantity, of the invested amount of each asset. It is not the amount that the user paid in that account.");
+
+    // No basis: GLD holds 3000 of the 63000 invested, thus the market value. The result names its basis.
+    expect((await runTool(deps, agent, "get_allocation", {})).structuredContent).toMatchObject({ basis: "MARKET", total: "80000" });
+
+    // The market value: 2 × 40000 = 80000. GLD is not in the values, and the text says so.
+    const market = await runTool(deps, agent, "get_allocation", { basis: "MARKET", accountId });
+    expect(market.structuredContent).toMatchObject({ basis: "MARKET", total: "80000", scope: { accountId } });
+    expect(market.content[0].text).toContain("by market value, for the account Main on Kraken.");
+    expect(market.content[0].text).toContain("Positions with no price: GLD (invested 3000). They are not in the values below. Call again with the basis INVESTED to get all the positions.");
+    expect(market.content[0].text).not.toContain("It is not the amount that the user paid");
+
+    // An incorrect input gives its code, and the agent the next step.
+    expect((await runTool(deps, agent, "get_allocation", { basis: "COST" })).content[0].text).toMatch(/^INVALID_FIELD: /);
+    expect((await runTool(deps, agent, "get_allocation", { accountId: "absent" })).content[0].text).toMatch(/^ACCOUNT_NOT_FOUND: .*Call get_context to get the accounts\.$/);
   });
 
   it("limits the calls of each agent", async () => {

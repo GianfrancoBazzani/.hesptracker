@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { addOperations, type AddOperationsResult, type Issue } from "@/core";
+import { addOperations, ASSET_CLASS_HINT, type AddOperationsResult, type Issue } from "@/core";
 import { AMOUNT_HINT, TIME_HINT, type ToolDef } from "./tool-def";
 
 const operation = z.object({
@@ -8,7 +8,7 @@ const operation = z.object({
     source: z.enum(["KRAKEN", "YAHOO", "MANUAL"]),
     symbol: z.string().describe("The symbol of search_assets, for example BTC (KRAKEN) or VOO (YAHOO)."),
     name: z.string().optional().describe("Required for a new MANUAL asset."),
-    assetClass: z.string().optional().describe("Required for a new MANUAL asset, for example STOCK."),
+    assetClass: z.string().optional().describe(`Required for a new MANUAL asset. ${ASSET_CLASS_HINT}`),
   }),
   type: z.enum(["BUY", "SELL"]),
   quantity: z.string().describe(AMOUNT_HINT),

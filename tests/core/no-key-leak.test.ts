@@ -67,7 +67,7 @@ describe("no exchange key leaks", () => {
     const log = deps.logLines.join("\n");
     for (const detail of ["EAPI:Invalid nonce", "ETIMEDOUT", "EAPI:Invalid key", "ECONNRESET", "[removed]"]) expect(log).toContain(detail);
 
-    // Each of the ten tools, with one valid input.
+    // Each of the eleven tools, with one valid input.
     const [operation] = (await listOperations(deps, human, { accountId })).operations;
     const validArgs: Record<string, unknown> = {
       get_context: {},
@@ -78,6 +78,7 @@ describe("no exchange key leaks", () => {
       void_operation: { operationId: operation.id },
       restore_operation: { operationId: operation.id }, // void_operation runs before it, in the sequence of `tools`
       get_portfolio: {},
+      get_allocation: { accountId },
       get_sync_status: {},
       sync_now: { connectionId },
     };

@@ -185,7 +185,7 @@ When you add a command, write it in this section in the same pull request.
 - No test calls Kraken. The connector and the provider use recorded responses.
 - A test is in the set only if it protects an anti-goal, the arithmetic, or a rule that an agent or the sync can break with no visible error (spec, section 12).
 - Work out the expected values of a calculation independently of the code.
-- A new tool, or a new core function that takes an id, needs a case in `tests/core/isolation.test.ts`: user B calls it with the ids of user A. The test fails if a tool has no case. `snapshotOfUser` finds each table with a user column by itself.
+- A new tool, or a new core function that takes an id, needs a case in `tests/core/isolation.test.ts`: user B calls it with the ids of user A. The test fails if a tool has no case. A new tool also needs its valid input in `tests/core/no-key-leak.test.ts`, and its name in the list of `tests/mcp/tools.test.ts`. `snapshotOfUser` finds each table with a user column by itself.
 - Errors must be visible. Each error of the core has a stable code and a message.
 - Each pull request runs the lint, the type check, the checks of `STYLE.md` section 16.7, and all the tests.
 

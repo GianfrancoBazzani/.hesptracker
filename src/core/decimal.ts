@@ -34,3 +34,9 @@ export function parseAmount(text: unknown, rule: "positive" | "nonNegative"): Am
   if (rule === "positive" && value.isZero()) return null;
   return toAmount(value);
 }
+
+// An amount for the text of a tool, which an agent reads to the user: rounded half up to `decimals`
+// decimals, so that the agent does not round. A structured result always holds the exact amount.
+export function roundAmount(amount: Amount, decimals: number): Amount {
+  return toAmount(D(amount).toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP));
+}

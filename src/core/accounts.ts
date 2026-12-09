@@ -12,7 +12,9 @@ export type AccountView = { id: string; name: string; platform: { id: string; na
 
 type AccountInput = { platformName: string; name: string };
 
-// Creates the account and its ACCOUNT_CREATED item in one transaction.
+// Creates the account and its ACCOUNT_CREATED item in one transaction. If the user already has an
+// account with this name on this platform, the result is that account, and nothing is written: an
+// agent can repeat the call, and no function deletes a duplicate.
 export async function createAccount(deps: Deps, actor: Actor, input: AccountInput): Promise<AccountView> {
   return (await createAccountWithItem(deps, actor, input)).account;
 }
@@ -22,13 +24,14 @@ export async function createAccountInTx(tx: Db, deps: Deps, actor: Actor, input:
   return (await createAccountWithItemInTx(tx, deps, actor, input)).account;
 }
 
-// The same as createAccount, and also the id of the ACCOUNT_CREATED item. Not in the contract: the
-// tool create_account gives the id to runTool, which links the call to the item as its trace (spec 7.5).
+// The same as createAccount, and also the id of the ACCOUNT_CREATED item: null if the account
+// already existed. Not in the contract: the tool create_account gives the id to runTool, which
+// links the call to the item as its trace (spec 7.5).
 export function createAccountWithItem(
   deps: Deps,
   actor: Actor,
   input: AccountInput,
-): Promise<{ account: AccountView; activityId: string }> {
+): Promise<{ account: AccountView; activityId: string | null }> {
   return inTransaction(deps.db, (tx) => createAccountWithItemInTx(tx, deps, actor, input));
 }
 
@@ -37,7 +40,7 @@ async function createAccountWithItemInTx(
   deps: Deps,
   actor: Actor,
   input: AccountInput,
-): Promise<{ account: AccountView; activityId: string }> {
+): Promise<{ account: AccountView; activityId: string | null }> {
   const name = toName(input.name, "The account name must not be empty. Give a name, for example Main.");
   const platformName = toName(
     input.platformName,
@@ -47,6 +50,8 @@ async function createAccountWithItemInTx(
   if (slug === "")
     throw new CoreError("INVALID_FIELD", "The platform name must have a letter or a digit, for example Kraken.");
   const platform = await findOrCreatePlatform(tx, platformName, slug);
+  const existing = (await listAccountRows(tx, actor.userId)).find((a) => a.platform.id === platform.id && a.name === name);
+  if (existing) return { account: existing, activityId: null };
   const id = randomUUID();
   await insertAccount(tx, actor.userId, { id, platformId: platform.id, name, createdAt: deps.now().toISOString() });
   const activityId = await addActivity(tx, deps, actor, {

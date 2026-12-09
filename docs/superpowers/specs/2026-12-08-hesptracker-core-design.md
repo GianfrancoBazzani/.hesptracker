@@ -352,7 +352,7 @@ Errors and warnings of a write:
 |---|---|---|
 | `get_context` | Read | Give the current date and time, the time zone, the base currency, the accounts with their platform, and the callsign of the agent. |
 | `search_assets` | Read | Find an asset from a symbol. Gives the matches with their source and symbol. **[Proposal]** Kraken gives no asset names, thus the search of the provider compares the symbol only, and the name of a `KRAKEN` asset is its symbol. A `MANUAL` asset of the user is also found from its name. |
-| `create_account` | Write | Create an account on a platform. |
+| `create_account` | Write | Create an account on a platform. **[Decided]** If the user already has an account with the same name on the same platform, the tool gives that account, creates nothing, and adds no activity item. Thus an agent can repeat the call. |
 | `add_operations` | Write | Validate and write one or more operations. |
 | `list_operations` | Read | Give the operations, the most recent first, with filters for account, asset, and dates. It can include the voided operations. |
 | `void_operation` | Write | Mark one operation as void. |

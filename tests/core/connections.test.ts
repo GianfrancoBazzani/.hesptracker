@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addConnection,
   CoreError,
+  createAccount,
   getSettings,
   listAccounts,
   listActivity,
@@ -90,7 +91,7 @@ describe("the exchange connections", () => {
     // a user with two Kraken accounts
     const two = await makeUser(deps);
     await makeAccount(deps, two.human);
-    const second = (await makeAccount(deps, two.human)).id;
+    const second = (await createAccount(deps, two.human, { platformName: "Kraken", name: "Second" })).id; // the same name gives the same account
     await expect(addConnection(deps, two.human, keys)).rejects.toMatchObject({ code: "ACCOUNT_CHOICE_REQUIRED" });
     // an account of a different user, or an account that is not on Kraken
     const fresh = await makeUser(deps);
@@ -101,7 +102,7 @@ describe("the exchange connections", () => {
     expect(await listAccounts(deps, fresh.human)).toHaveLength(1);
     expect(await connectionCount(fresh.userId)).toBe(0);
 
-    expect(await addConnection(deps, two.human, { ...keys, accountId: second })).toMatchObject({ accountId: second, accountName: "Main" });
+    expect(await addConnection(deps, two.human, { ...keys, accountId: second })).toMatchObject({ accountId: second, accountName: "Second" });
     // a user with one Kraken account: the connection goes to it, and no account is created
     const one = await makeUser(deps);
     const main = await makeAccount(deps, one.human);

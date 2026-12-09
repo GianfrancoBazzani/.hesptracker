@@ -47,13 +47,15 @@ All of these are **[Proposal]**.
 - **The timer.** For each job: calculate the time to its next run, set one `setTimeout`, run the job, then set the timer again. The timer does not keep the process in operation at a shutdown (`unref`).
 - **A failure does not stop the schedule.** The scheduler writes the error to the log, with the name of the job, and sets the timer for the next day. A failure of one asset or of one connection is already counted in the job and does not throw.
 - **One server process.** With two processes, each would start the jobs. The lock of a connection prevents two runs of the sync at the same time, and a second price update does no damage. The Docker image runs one process.
+- **[Decided] An environment that is not valid stops the server at its start.** `register` loads `src/lib/env.ts` first. If a variable is absent or invalid, it writes the message of `src/lib/env.ts` to the log and stops the process with the exit code 1. Why: without the stop, Next.js only logs the error of `register`, the server stays in operation with no scheduler, and each request fails. The core spec (section 10, and check by hand 6 of section 12) already says that the application stops at the start.
 
 ### The code
 
 | File | Change |
 | --- | --- |
 | `src/lib/scheduler.ts` (new) | `startScheduler(jobs, { now, log })`: the timers. It holds no rule of a job. It imports no part of Next.js, thus a test runs it with a fixed clock. |
-| `src/instrumentation.ts` (new) | The `register` function of Next.js, which runs one time when the server starts. On the Node.js runtime, it calls `startScheduler` with the two jobs. |
+| `src/instrumentation.ts` (new) | The `register` function of Next.js, which runs one time when the server starts. On the Node.js runtime only, it loads `src/instrumentation-node.ts`. |
+| `src/instrumentation-node.ts` (new) | The start of the Node.js server: it checks the environment, then it calls `startScheduler` with the two jobs. It is a separate file because it uses the process of Node.js, which the Edge runtime does not have. |
 | `vercel.json`, `src/app/api/jobs/`, `src/lib/job-auth.ts` | Removed. |
 | `CRON_SECRET` | Removed from `src/lib/env.ts`, `.env.example`, `tests/setup.ts`, the CI workflow, and the `Dockerfile`. |
 | `export const maxDuration` (the Settings page, the MCP route) | Removed. It is a setting of Vercel only. |
@@ -69,7 +71,7 @@ One new test file, with the fake timers of Vitest. It protects the two anti-goal
 1. At the start, no job runs. Each job runs at its time, and again one day later.
 2. A job that throws is in the log, and the job runs again the next day.
 
-A second test file protects the wiring: the two jobs and their hours.
+A second test file protects the wiring: the two jobs and their hours. It also protects the stop of the process when the environment is not valid.
 
 ## Left to the builder
 

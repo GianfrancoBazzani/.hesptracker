@@ -81,7 +81,8 @@ src/
   app/             Next.js routes: Sign-in and Consent pages, api/auth, api/mcp, the OAuth metadata routes, actions/exchanges.ts (the server actions of the exchange connections), globals.css
   lib/             env validation, Better Auth configuration (auth.ts) and its client for the pages (auth-client.ts), allowlist, the one Db of the application (db.ts), getDeps, getSyncDeps (sync-deps.ts: the Kraken connector and the key ring of `ENCRYPTION_KEYS`), logger, session, scheduler.ts (the timers of the daily jobs: the price job each day at 03:00 UTC and the sync job each day at 04:00 UTC, only while the server runs; a missed time is not done later)
   proxy.ts         sends a page request with no session cookie to the Sign-in page; it does not verify the session: a page with data of the user calls requireHumanActor()
-  instrumentation.ts  the `register` function of Next.js: it starts the scheduler of the daily jobs (`lib/scheduler.ts`) when the server starts, on the Node.js runtime
+  instrumentation.ts  the `register` function of Next.js: when the server starts, it loads instrumentation-node.ts on the Node.js runtime only
+  instrumentation-node.ts  the start of the Node.js server: it stops the process if the environment is not valid, then it starts the scheduler of the daily jobs (`lib/scheduler.ts`)
   connectors/      exchange-connector.ts (the interface), kraken-connector.ts (the closed orders of Kraken through CCXT, read-only); a connector does not write to the database
   components/      the UI components of STYLE.md (plan 2); exchanges-block.tsx (the Exchanges block of the Settings page, plan 3)
 tests/

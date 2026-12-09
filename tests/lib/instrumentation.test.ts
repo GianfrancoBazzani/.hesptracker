@@ -56,4 +56,29 @@ describe("register", () => {
     await register();
     expect(startScheduler).not.toHaveBeenCalled();
   });
+
+  // The spec (section 10): the application stops at the start if a necessary variable is absent or
+  // invalid. Without the stop, Next.js only logs the error, and each request fails. This test is
+  // the last one of the file, because it loads the modules again.
+  it("stops the process and names the variable when the environment is not valid", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("ENCRYPTION_KEYS", "not-a-key-of-32-bytes");
+    vi.resetModules(); // the next import of src/lib/env.ts reads the environment again
+    const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+      throw new Error("process.exit was called");
+    });
+    const print = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(register()).rejects.toThrow("process.exit was called");
+      expect(exit).toHaveBeenCalledWith(1);
+      const printed = print.mock.calls.flat().join(" ");
+      expect(printed).toContain("ENCRYPTION_KEYS");
+      expect(printed).not.toContain("not-a-key-of-32-bytes"); // the message never shows a value
+      const reloaded = await import("@/lib/scheduler");
+      expect(reloaded.startScheduler).not.toHaveBeenCalled();
+    } finally {
+      exit.mockRestore();
+      print.mockRestore();
+    }
+  });
 });

@@ -85,7 +85,7 @@ src/
   instrumentation.ts  the `register` function of Next.js: when the server starts, it loads instrumentation-node.ts on the Node.js runtime only
   instrumentation-node.ts  the start of the Node.js server: it stops the process if the environment is not valid, then it starts the scheduler of the daily jobs (`lib/scheduler.ts`)
   connectors/      exchange-connector.ts (the interface), kraken-connector.ts (the closed orders of Kraken through CCXT, read-only); a connector does not write to the database
-  components/      the UI components of STYLE.md (plan 2); exchanges-block.tsx (the Exchanges block of the Settings page, plan 3); donut.tsx and allocation-block.tsx (the Allocation page); asset-detail-modal.tsx and asset-price-chart.tsx (the asset dialog of the Allocation page)
+  components/      the UI components of STYLE.md (plan 2); exchanges-block.tsx (the Exchanges block of the Settings page, plan 3); donut.tsx and allocation-block.tsx (the Allocation page); asset-detail-modal.tsx and asset-price-chart.tsx (the asset dialog: the one view of an asset, which the holdings table, the Allocation page, and the command palette open; there is no position page)
 tests/
   setup.ts         sets a test value for each environment variable, before each test file
   helpers.ts       temporary database, fixed clock, fake price provider, test users, agents, accounts, and prices

@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import type { Allocation, AllocationBasis, AssetDetail, Period } from "@/core";
+import type { Allocation, AllocationBasis } from "@/core";
 import { AllocationBlock, type AllocationBlockItem } from "../allocation-block";
 import { classLabel } from "../asset-class";
-import { AssetDetailModal, type AssetPreview } from "../asset-detail-modal";
+import { AssetDetailModal, type AssetPreview, type LoadAsset } from "../asset-detail-modal";
 import { BlockHeading } from "../block-heading";
-import type { ActionResult, Display } from "../display";
+import type { Display } from "../display";
 import { EmptyState } from "../empty-state";
 import { Num, toNum } from "../num";
 import { Segmented } from "../segmented";
@@ -25,7 +25,7 @@ export function AllocationView({
   allocation: Allocation;
   showAll: boolean;
   display: Display;
-  onLoadAsset?: (assetId: string, period: Period) => Promise<ActionResult<AssetDetail>>;
+  onLoadAsset?: LoadAsset;
 }) {
   const [inspected, setInspected] = useState<AssetPreview | null>(null);
   const locale = display.locale;
@@ -80,7 +80,6 @@ export function AllocationView({
     detail: row.detail,
     weight: row.weight,
     value: row.value,
-    href: `/positions/${row.key}`,
     monoLabel: true,
     inspectable: true,
   }));

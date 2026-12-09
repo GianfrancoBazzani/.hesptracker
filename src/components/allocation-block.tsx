@@ -99,19 +99,11 @@ export function AllocationBlock({
                   <td className={`${cell} ${tone}`}>
                     <div className="flex items-center gap-2.5">
                       <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${dotClass(slice, row.weight)}`} />
-                      {row.href ? (
-                        <Link
-                          href={row.href}
-                          className={labelClass}
-                          aria-haspopup={inspect ? "dialog" : undefined}
-                          // A plain click opens the dialog. A click with a modifier key follows the link, for a new tab.
-                          onClick={inspect && ((e) => {
-                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return e.stopPropagation();
-                            e.preventDefault();
-                          })}
-                        >
-                          {row.label}
-                        </Link>
+                      {inspect ? (
+                        // The button gives the row to the keyboard. Its click goes up to the row, which opens the dialog.
+                        <button type="button" aria-haspopup="dialog" className={`${labelClass} cursor-pointer`}>{row.label}</button>
+                      ) : row.href ? (
+                        <Link href={row.href} className={labelClass}>{row.label}</Link>
                       ) : (
                         <span className={labelClass}>{row.label}</span>
                       )}

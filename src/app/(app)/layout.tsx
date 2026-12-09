@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { getAssetDetailAction } from "@/app/actions/position";
 import { CommandPalette } from "@/components/command-palette";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
@@ -22,7 +23,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <Header />
       <main className="flex flex-1 flex-col gap-14 pt-12 pb-14">{children}</main>
       <Footer agents={agents.length} display={display} />
-      <CommandPalette symbols={symbols} />
+      <CommandPalette symbols={symbols} onLoadAsset={getAssetDetailAction} display={display} />
       <PageRefresh />
       {settings.timeZone === null && <TimeZoneInit />}
     </div>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ActivityView, Period, Portfolio, ValueSeries } from "@/core";
 import { ActivityList } from "../activity-list";
+import type { LoadAsset } from "../asset-detail-modal";
 import { BlockHeading } from "../block-heading";
 import type { Display } from "../display";
 import { EmptyState } from "../empty-state";
@@ -8,8 +9,9 @@ import { Hero } from "../hero";
 import { HoldingsTable } from "../holdings-table";
 import { Num, toNum } from "../num";
 
-export function OverviewView({ portfolio, series, period, activity, display }: {
+export function OverviewView({ portfolio, series, period, activity, display, onLoadAsset }: {
   portfolio: Portfolio; series: ValueSeries; period: Period; activity: ActivityView[]; display: Display;
+  onLoadAsset?: LoadAsset;   // the server action that reads the detail of one asset, for the asset dialog
 }) {
   const t = portfolio.totals;
   const empty = portfolio.positions.length === 0;
@@ -34,7 +36,7 @@ export function OverviewView({ portfolio, series, period, activity, display }: {
               <Link href="/settings#connect" className="text-ink">Connect an agent</Link>
             </EmptyState>
           ) : (
-            <HoldingsTable positions={portfolio.positions} max={8} currency={portfolio.currency} display={display} />
+            <HoldingsTable positions={portfolio.positions} max={8} currency={portfolio.currency} display={display} onLoadAsset={onLoadAsset} />
           )}
         </section>
         <section aria-labelledby="activity" className="flex-[1_1_300px]">

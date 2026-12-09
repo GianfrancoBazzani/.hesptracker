@@ -2,7 +2,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { signOutAction } from "@/app/actions/account";
-import { attempt, REQUEST_FAILED } from "./display";
+import { AssetDetailModal, type AssetPreview, type LoadAsset } from "./asset-detail-modal";
+import { attempt, REQUEST_FAILED, type Display } from "./display";
 import { Notice } from "./notice";
 import { applyTheme } from "./theme";
 
@@ -38,9 +39,13 @@ function moveInList(step: 1 | -1) {
   return true;
 }
 
-// Command palette (STYLE.md 11.9) and the keys of the application.
-export function CommandPalette({ symbols }: { symbols: { assetId: string; symbol: string; name: string }[] }) {
+// Command palette (STYLE.md 11.9) and the keys of the application. A symbol opens the asset dialog
+// (STYLE.md 11.12) on the page where the human is.
+export function CommandPalette({ symbols, onLoadAsset, display }: {
+  symbols: { assetId: string; symbol: string; name: string }[]; onLoadAsset?: LoadAsset; display: Display;
+}) {
   const router = useRouter();
+  const [inspected, setInspected] = useState<AssetPreview | null>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -50,7 +55,7 @@ export function CommandPalette({ symbols }: { symbols: { assetId: string; symbol
   const items = useMemo<Item[]>(() => {
     const all: Item[] = [
       // Two assets can have the same symbol (a MANUAL one and a catalogue one), thus the key is the asset id.
-      ...symbols.map((s) => ({ key: s.assetId, group: "Symbols" as const, label: s.symbol, hint: s.name, run: () => router.push(`/positions/${s.assetId}`) })),
+      ...symbols.map((s) => ({ key: s.assetId, group: "Symbols" as const, label: s.symbol, hint: s.name, run: () => setInspected(s) })),
       ...[...pages, { href: "/holdings", label: "Holdings" }].map((p) => ({ key: p.href, group: "Pages" as const, label: p.label, run: () => router.push(p.href) })),
       { key: "theme", group: "Commands", label: "Switch theme", hint: "⇧⌘L", run: toggleTheme },
       { key: "logout", group: "Commands", label: "Log out", run: () => attempt(signOutAction).then((r) => { if (r && !r.ok) setFailures((n) => n + 1); }) },
@@ -78,7 +83,10 @@ export function CommandPalette({ symbols }: { symbols: { assetId: string; symbol
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
 
   const notice = failures > 0 && <Notice key={failures} tone="down" pill="✕ Failed">{REQUEST_FAILED}</Notice>;
-  if (!open) return notice;
+  const assetDialog = (
+    <AssetDetailModal key={inspected?.assetId ?? "closed"} asset={inspected} onClose={() => setInspected(null)} onLoad={onLoadAsset} display={display} />
+  );
+  if (!open) return <>{notice}{assetDialog}</>;
 
   function choose(item: Item | undefined) {
     if (!item) return;
@@ -97,6 +105,7 @@ export function CommandPalette({ symbols }: { symbols: { assetId: string; symbol
   return (
     <>
     {notice}
+    {assetDialog}
     <div className="fixed inset-0" onClick={() => setOpen(false)}>
       <div role="dialog" aria-modal="true" aria-label="Command palette" onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}
         className="mx-auto mt-[15vh] flex w-[min(640px,100vw-32px)] flex-col gap-2 rounded-xl border border-line-strong bg-raised p-2">

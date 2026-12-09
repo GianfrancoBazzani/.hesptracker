@@ -78,7 +78,7 @@ src/
   db/migrations/   SQL that `pnpm db:generate` writes; do not edit it by hand
   providers/       price provider interface, Kraken implementation through CCXT, retry on a network error
   mcp/             server.ts (one MCP server for each request, with the instructions of instructions.ts), run-tool.ts (parse; count the rate limit and record the call in one transaction (R32); run; complete the record), tools/ (one file for each tool; each calls one core function)
-  app/             Next.js routes: Sign-in and Consent pages, api/auth, api/mcp, the OAuth metadata routes, actions/exchanges.ts (the server actions of the exchange connections), globals.css
+  app/             Next.js routes: Sign-in and Consent pages, api/auth, api/mcp, the OAuth metadata routes, actions/exchanges.ts (the server actions of the exchange connections), globals.css, icon.svg (the favicon)
   lib/             env validation, Better Auth configuration (auth.ts) and its client for the pages (auth-client.ts), allowlist, the one Db of the application (db.ts), getDeps, getSyncDeps (sync-deps.ts: the Kraken connector and the key ring of `ENCRYPTION_KEYS`), logger, session, scheduler.ts (the timers of the daily jobs: the price job each day at 03:00 UTC and the sync job each day at 04:00 UTC, only while the server runs; a missed time is not done later)
   proxy.ts         sends a page request with no session cookie to the Sign-in page; it does not verify the session: a page with data of the user calls requireHumanActor()
   instrumentation.ts  the `register` function of Next.js: when the server starts, it loads instrumentation-node.ts on the Node.js runtime only
@@ -169,7 +169,7 @@ When you add a command, write it in this section in the same pull request.
 - Use the semantic tokens of `src/app/globals.css`. Do not write a color value, a radius value, or a size value in a component.
 - Do not use the default Tailwind classes for color, radius, shadow, and text size. They give no style in this project.
 - Do not use the `dark:` variant. A component does not know the theme.
-- Do not use an icon set, an emoji, or a component library that brings its own styles.
+- Do not use an icon set, an emoji, or a component library that brings its own styles. The favicon (`src/app/icon.svg`) is the one emoji of the application (`STYLE.md` section 9).
 - A page has a maximum of four blocks. A block shows a maximum of eight rows.
 - If you need a new token or component, add it to `STYLE.md` first, with a value for the two themes.
 - If you change `STYLE.md` or `globals.css`, change the other file in the same commit.
@@ -192,7 +192,7 @@ When you add a command, write it in this section in the same pull request.
 - Secrets come from environment variables. The application validates them at the start. A `.env.example` file lists them.
 - Do not write a secret, a token, or an exchange key to a log.
 - An exchange key goes in through the settings page only. It is encrypted before the write. No tool, page, log, or trace gives it back.
-- The public routes are only the sign-in page, the auth routes, and the OAuth metadata routes.
+- The public routes are only the sign-in page, the auth routes, and the OAuth metadata routes. The static files (the files of `_next/static`, and the favicon `/icon.svg`) are public too: they hold no data of a user.
 
 ## Skills
 

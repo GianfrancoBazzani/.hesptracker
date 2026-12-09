@@ -501,6 +501,7 @@ Rules:
 1. Do not add a glyph without adding it here.
 2. A glyph next to a word has `aria-hidden="true"`. A glyph alone needs an `aria-label`.
 3. No emoji. No icon font. No SVG icon set. The theme control uses the words `Light`, `Dark`, and `System`, not a sun and a moon.
+4. The favicon is the one exception to rule 3: `src/app/icon.svg` shows the emoji `📈` (a chart that goes up). The tab of a browser is not a part of a page. Do not use this emoji, or a different one, in a page.
 
 ---
 
@@ -1262,7 +1263,7 @@ export function Pill({ tone, small, children }: { tone: Tone; small?: boolean; c
 | Both themes have every token | A test parses `globals.css` and checks that the `dark` and `light` blocks define the same custom properties |
 | Contrast | A test computes the ratios of section 3.6 from `globals.css` and fails under 4.5 (text) or 3 (`control`) |
 | No uppercase utility outside the logotype | Search for `uppercase` outside `type-logo` |
-| No emoji | Search for characters in the Unicode emoji ranges |
+| No emoji | Search for characters in the Unicode emoji ranges. The favicon `src/app/icon.svg` is an exception (section 9, rule 4) |
 | One primary button per page | A test renders each page in both themes and counts `[data-variant="primary"]`. Max 1 |
 | Four blocks per page | A test counts top-level `<section>` elements in `<main>`. Max 4 |
 
@@ -1313,3 +1314,4 @@ The search checks run with `pnpm check:style` (`scripts/check-style.mjs`). They 
 | 2026-12-08 | Words `Light` / `Dark` instead of sun and moon icons | The app has no icon set, and words are clearer |
 | 2026-12-09 | No theme control in the header. The theme is in settings and on `⇧⌘L` | The owner asked for this (issue 19). The user changes the theme rarely, and the header stays calm |
 | 2026-12-09 | A line of code uses the full width of the column, as the fields do. Only prose has the limit of 68 characters | The owner asked for this (issue 20). The command to connect an agent broke in the middle of the host name, and the blocks of the settings had different right edges |
+| 2026-12-09 | The favicon is the emoji `📈` in an SVG file. It is the one emoji of the app | The owner asked for this (issue 21). The tab had no mark. An SVG with one character needs no image file and no icon set |

@@ -164,6 +164,7 @@ export const price = sqliteTable(
     date: text("date").notNull(),
     close: text("close").notNull(),
     fetchedAt: text("fetched_at").notNull(),
+    observedAt: text("observed_at"),
   },
   (t) => [primaryKey({ columns: [t.assetId, t.currency, t.date] })],
 );

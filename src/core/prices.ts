@@ -7,7 +7,7 @@ import {
   type PricedOperationRow,
 } from "@/db/queries/operation";
 import { getLastCompletePriceDay, getPriceRow, hasPriceOnOrBefore, upsertPrices } from "@/db/queries/price";
-import { isPriceSource, type PriceSource } from "@/providers/price-provider";
+import { isPriceSource, type CurrentPrice, type PriceSource } from "@/providers/price-provider";
 import { D } from "./decimal";
 import { providerFor, type Deps, type LogFields } from "./deps";
 import { CoreError } from "./errors";
@@ -141,7 +141,7 @@ async function refreshPair(deps: Deps, pair: PricePair, signal: AbortSignal | nu
   if (signal?.aborted) return;
   if (current === null)
     throw new CoreError("UNKNOWN_SYMBOL", `The price provider ${source} does not know ${symbol} in ${currency}; its price stays as it is.`);
-  await upsertPrices(deps.db, [{ assetId, currency, date: today, close: current.price, fetchedAt: current.at }]);
+  await storeCurrentPrice(deps, assetId, currency, current);
 }
 
 function compareText(a: string, b: string): number {
@@ -194,8 +194,16 @@ export async function ensurePricesOfDays(deps: Deps, assetId: string, currency: 
     const row = await getPriceRow(deps.db, assetId, currency, today);
     if (row && now.getTime() - Date.parse(row.fetchedAt) <= PRICE_MAX_AGE_MS) return;
     const current = await fromProvider(deps, fields, () => provider.getCurrentPrice(asset.symbol, currency));
-    if (current) await upsertPrices(deps.db, [{ assetId, currency, date: today, close: current.price, fetchedAt: current.at }]);
+    if (current) await storeCurrentPrice(deps, assetId, currency, current);
   }
+}
+
+// Cache the current quote on the day we requested it. Its observation can predate the fetch.
+async function storeCurrentPrice(deps: Deps, assetId: string, currency: string, current: CurrentPrice): Promise<void> {
+  const fetchedAt = deps.now().toISOString();
+  await upsertPrices(deps.db, [
+    { assetId, currency, date: utcDay(fetchedAt), close: current.price, fetchedAt, observedAt: current.at },
+  ]);
 }
 
 // True if no price is stored on or before fromDay, or if a past day of the list has no stored close.

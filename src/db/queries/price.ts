@@ -82,14 +82,14 @@ export async function getLastCompletePriceDay(db: Db, assetId: string, currency:
 }
 
 // Writes the prices in one statement. A row of the same asset, currency, and day gets the new close
-// and the new fetch time.
-export async function upsertPrices(db: Db, rows: PriceRow[]): Promise<void> {
+// and timestamps. Daily closes do not include an observation timestamp.
+export async function upsertPrices(db: Db, rows: (typeof price.$inferInsert)[]): Promise<void> {
   if (rows.length === 0) return;
   await db
     .insert(price)
     .values(rows)
     .onConflictDoUpdate({
       target: [price.assetId, price.currency, price.date],
-      set: { close: sql`excluded.close`, fetchedAt: sql`excluded.fetched_at` },
+      set: { close: sql`excluded.close`, fetchedAt: sql`excluded.fetched_at`, observedAt: sql`excluded.observed_at` },
     });
 }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addOperations, getPortfolio, getValueSeries, refreshPrices, searchAssets } from "@/core";
 import { rawQuery } from "@/db/raw";
 import { runTool } from "@/mcp/run-tool";
@@ -37,6 +37,50 @@ describe("Yahoo Finance assets alongside Kraken assets", () => {
     expect(await searchAssets(deps, human, { query: "BTC" })).toEqual([
       { source: "KRAKEN", symbol: "BTC", name: "BTC", assetClass: "CRYPTO" },
     ]);
+  });
+
+  it.each([
+    ["2026-12-07T21:00:00.000Z", "2026-12-08T10:00:00.000Z"],
+    ["2026-12-07T23:59:00.000Z", "2026-12-08T00:01:00.000Z"],
+  ])("shows the prior-day quote at %s as stale at %s without refetching it", async (marketTime, now) => {
+    const { human } = await makeUser(deps, { baseCurrency: "USD" });
+    const accountId = (await makeAccount(deps, human, "Interactive Brokers")).id;
+    deps.clock.set(now);
+    deps.yahoo.daily("VOO", "USD", { "2026-12-07": "600" });
+    const quote = vi.spyOn(deps.yahoo, "getCurrentPrice").mockResolvedValue({
+      price: "600",
+      at: marketTime,
+      name: "Vanguard S&P 500 ETF",
+      assetClass: "ETF",
+    });
+    expect(await addOperations(deps, human, {
+      requestId: "stale-quote",
+      operations: [op({
+        accountId,
+        asset: { source: "YAHOO", symbol: "VOO" },
+        currency: "USD",
+        unitPrice: "600",
+        executedAt: "2026-12-08T00:00:00Z",
+      })],
+    })).toMatchObject({ status: "written" });
+
+    quote.mockClear();
+    expect((await getPortfolio(deps, human)).positions[0]).toMatchObject({
+      price: "600",
+      priceAt: marketTime,
+      priceStale: true,
+      dayChange: null,
+    });
+    expect(quote).not.toHaveBeenCalled();
+
+    deps.clock.set("2026-12-08T15:00:00.000Z");
+    quote.mockResolvedValue({ price: "605", at: "2026-12-08T14:59:00.000Z" });
+    expect((await getPortfolio(deps, human)).positions[0]).toMatchObject({
+      price: "605",
+      priceAt: "2026-12-08T14:59:00.000Z",
+      priceStale: false,
+    });
+    expect(quote).toHaveBeenCalledTimes(1);
   });
 
   it("writes YAHOO ETFs with provider name and assetClass, rejects wrong currency, and values mixed portfolios completely", async () => {

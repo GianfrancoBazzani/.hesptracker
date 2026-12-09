@@ -41,7 +41,7 @@ Do not build a non-goal of the spec (section 2), or a pattern of `STYLE.md` that
 - No operation types other than BUY and SELL.
 - No more than one currency for each user.
 - No exchange other than Kraken.
-- No target weights, no drift, and no rebalancer in the server. The skill `hesptracker-news-recommendations` lets the agent of the user recommend a direction for each asset from the news, with no amount, and the skill `hesptracker-portfolio-design` lets it propose target weights for a new strategy, with that label and no amount (see Skills).
+- No target weights, no drift, and no rebalancer in the server. The skill `hesptracker-news-recommendations` lets the agent of the user recommend a direction for each asset from the news, with no amount, and the skill `hesptracker-portfolio-design` lets it propose target weights for a new strategy, with that label and no amount, and the skill `hesptracker-portfolio-audit` gives the rebalancing operations of a strategy, with amounts that its script computes (see Skills).
 
 The product fails, even if it operates, if one of these anti-goals occurs:
 
@@ -53,7 +53,7 @@ The product fails, even if it operates, if one of these anti-goals occurs:
 
 ## Architecture rules
 
-1. **Code computes, the model interprets.** Each number that the user sees comes from a deterministic function. A model never calculates, estimates, or recalls one.
+1. **Code computes, the model interprets.** Each number that the user sees comes from a deterministic function. A model never calculates, estimates, or recalls one. A script of a skill in `skills/` is such a function: the agent runs it and copies its result.
 2. **The server makes no model call.** The server holds no key of a model provider. The model is in the agent of the user.
 3. **The core holds all the rules.** The core must run and be tested without an agent. It does not import the web framework or the MCP SDK. It does not read a cookie.
 4. **The other layers are thin.** The MCP layer, the pages, and the scheduler hold no rules and do not query the database directly. Each MCP tool calls one core function.
@@ -92,7 +92,7 @@ tests/
   sync-helpers.ts  fake exchange connector, the test deps of the sync (makeSyncTestDeps), exchange orders, and connections
   fixtures/kraken/ recorded public responses of Kraken, and private responses with invented values only; no test calls Kraken
   fixtures/yahoo/  recorded public responses of Yahoo Finance; no test calls Yahoo Finance
-  connectors/ core/ db/ lib/ mcp/ providers/ routes/   the tests, by layer; core/isolation.test.ts (two users), core/full-loop.test.ts (the full loop of spec 12), and core/no-key-leak.test.ts (no exchange key in a result, a stored row, or a log)
+  connectors/ core/ db/ lib/ mcp/ providers/ routes/ skills/   the tests, by layer (skills/: the scripts of the skills in `skills/`); core/isolation.test.ts (two users), core/full-loop.test.ts (the full loop of spec 12), and core/no-key-leak.test.ts (no exchange key in a result, a stored row, or a log)
 scripts/
   record-kraken-public.ts   records the fixtures of Kraken again (public market data, no key)
   record-kraken-private.ts  records the raw private answers outside the repository, with a read-only key in the shell, and checks that no raw value is in a fixture
@@ -101,6 +101,7 @@ skills/
   hesptracker-daily-research/  SKILL.md: the daily news of the assets of the user, for the agent of the user (see Skills)
   hesptracker-news-recommendations/  SKILL.md: a recommendation for each asset from the news, with no amount, for the agent of the user (see Skills)
   hesptracker-portfolio-design/  SKILL.md: a portfolio strategy in a markdown file, from an interview and options of target weights, with no amount, for the agent of the user (see Skills)
+  hesptracker-portfolio-audit/  SKILL.md: an audit of the portfolio against a strategy of hesptracker-portfolio-design, with the news and the situation of the user; rebalance.mjs: the amounts and the units of the rebalancing operations (decimal arithmetic, no dependency), for the agent of the user (see Skills)
 ```
 
 - `core/` does not import from `app/`, from `components/`, from `mcp/`, or from the web framework. A lint rule makes sure of this.
@@ -205,7 +206,7 @@ When you add a command, write it in this section in the same pull request.
 
 The skills of this repository are in `.agents/skills/`. `.claude/skills/` holds links to them. They come from `obra/superpowers`, and `skills-lock.json` records the commit of each skill. Do not edit the skill files by hand.
 
-The skills in `skills/` are for the agents of the users, not for the work on this repository: for example `hesptracker-daily-research` and `hesptracker-news-recommendations`. They add no code to the server, and they follow the rules of this file: an agent gives the numbers of the tracker and calculates none, the server gives no advice, and a recommendation of `hesptracker-news-recommendations` comes from the agent of the user, with its sources and no amount. The one number that a skill lets the model give is a target weight of `hesptracker-portfolio-design`: the owner accepted it, because it is a proposal of a design, not a fact of the portfolio. It always has the label "proposal of your agent", the user selects it, and the current weights still come from `get_allocation`. Write or change one with the skill `writing-skills`: a test without the skill first, then the skill.
+The skills in `skills/` are for the agents of the users, not for the work on this repository: for example `hesptracker-daily-research` and `hesptracker-news-recommendations`. They add no code to the server, and they follow the rules of this file: an agent gives the numbers of the tracker and calculates none, the server gives no advice, and a recommendation of `hesptracker-news-recommendations` comes from the agent of the user, with its sources and no amount. The one number that a skill lets the model give is a target weight of `hesptracker-portfolio-design`: the owner accepted it, because it is a proposal of a design, not a fact of the portfolio. It always has the label "proposal of your agent", the user selects it, and the current weights still come from `get_allocation`. The amounts of `hesptracker-portfolio-audit` come from its script `rebalance.mjs`, not from the model: the agent runs it with the numbers of the tracker and the targets of the strategy, and `tests/skills/rebalance.test.ts` tests its arithmetic. A new version of a strategy needs the acceptance of the user. Write or change one with the skill `writing-skills`: a test without the skill first, then the skill.
 
 Before you start a task, find out if a skill is applicable. If a skill is applicable, use it.
 

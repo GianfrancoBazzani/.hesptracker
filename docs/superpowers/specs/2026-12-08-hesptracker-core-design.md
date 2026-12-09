@@ -267,6 +267,7 @@ Rules for all the tables:
 **A sale of more than the held quantity. [Proposal]** The held quantity is the quantity at the execution time of the sale, across all the accounts.
 
 - In a write from an agent, such a sale is an error. This finds a mistake of the model. The message tells the agent to record the missing purchase first.
+- **[Decided]** A write from an agent is also an error if one of its sales makes a later stored sale larger than the held quantity at the execution time of that stored sale. An example is a sale with an incorrect date, or a sale that the agent records twice.
 - The sync writes such a sale. A real Kraken account can have them, because the first version gets no deposits and skips other currencies.
 - A void can also cause such a sale later in the history. The void is permitted.
 - Thus the calculation must accept this case. It sets a flag on the position: the history is incomplete. It calculates the realized result only for the quantity that the history covers. **[Decided]** After such a sale, the quantity is 0 and the average cost is 0. The next BUY starts a new average cost. The dashboard and `get_portfolio` show the flag and tell the user to record the missing purchase.
@@ -319,7 +320,7 @@ Rules for all the tables:
 5. The result gives the written operations with their identifiers.
 6. The agent tells the user what the tracker wrote.
 
-**Repeated calls.** An agent can repeat a call after a network error. The request id is a random text that the agent makes for each new write. A second call with the same request id from the same agent writes nothing and gives the first result. Only a call that writes records its request id. Thus the call that accepts the warnings can use the same request id.
+**Repeated calls.** An agent can repeat a call after a network error. The request id is a random text that the agent makes for each new write. A second call with the same request id from the same agent writes nothing and gives the first result. Only a call that writes records its request id. Thus the call that accepts the warnings can use the same request id. **[Decided]** If the second call has different operations, it is not a repeat: it writes nothing and gives the error `REQUEST_ID_REUSED`, which tells the agent to use a new request id.
 
 **Operations of one call. [Proposal]** The checks treat the other operations of the same call as stored. Thus a BUY and a later SELL of the same asset can be in one call.
 
@@ -333,7 +334,8 @@ Errors and warnings of a write:
 | The account does not exist, or the provider does not know the symbol | Error. The message tells the agent which tool to use. |
 | A new `MANUAL` asset has no name or no asset class | Error |
 | The currency is not the base currency | Error |
-| A SELL is larger than the held quantity at its execution time (see 6.6) | Error |
+| A SELL is larger than the held quantity at its execution time, or makes a later stored SELL larger than the held quantity (see 6.6) | Error |
+| The request id is the request id of a write with different operations | Error |
 | The date is in the future | Error |
 | The call has more operations than the limit | Error |
 | An operation with the same account, asset, type, and quantity exists on the same day | Warning: possible duplicate |
@@ -341,12 +343,14 @@ Errors and warnings of a write:
 
 **[Decided]** A warning stops the first call. A silent duplicate or a price with an incorrect unit is the most probable mistake of a model, and it makes each number of the portfolio incorrect. A write without a warning needs one call.
 
+**[Decided]** The server does not make sure that a first call came before the call that accepts the warnings. Thus the activity item of a write holds the warnings that its call accepted, and the detail page of the item shows them to the human.
+
 ### 7.4 Tools
 
 | Tool | Type | Purpose |
 |---|---|---|
 | `get_context` | Read | Give the current date and time, the time zone, the base currency, the accounts with their platform, and the callsign of the agent. |
-| `search_assets` | Read | Find an asset from a name or a symbol. Gives the matches with their source and symbol. |
+| `search_assets` | Read | Find an asset from a symbol. Gives the matches with their source and symbol. **[Proposal]** Kraken gives no asset names, thus the search of the provider compares the symbol only, and the name of a `KRAKEN` asset is its symbol. A `MANUAL` asset of the user is also found from its name. |
 | `create_account` | Write | Create an account on a platform. |
 | `add_operations` | Write | Validate and write one or more operations. |
 | `list_operations` | Read | Give the operations, the most recent first, with filters for account, asset, and dates. It can include the voided operations. |
@@ -411,7 +415,7 @@ The provenance mark is the check of the human. The agent writes without a stop, 
 - A scheduled job gets the current price of each asset with the source `KRAKEN` that has an open position for a minimum of one user.
 - The job stores the price and the time in the `price` table.
 - **[Decided]** The price update also gets the daily prices of the provider for each day after the last complete stored day. Thus a past day holds the close of the provider.
-- **[Proposal]** A read of the portfolio also updates the prices of that user if the stored prices are older than a limit. The frequency of the scheduler depends on the plan of the host, and a crypto price changes quickly. The update uses the same core function as the job.
+- **[Proposal]** A read of the portfolio also updates the prices of that user if the stored prices are older than a limit. The frequency of the scheduler depends on the plan of the host, and a crypto price changes quickly. The update uses the same core function as the job. The update of a read has a time limit, thus it skips an asset whose stored price is not older than the limit.
 - The calls of the price provider follow the same rules as the calls of the connector: a timeout, the rate limit, and a small number of new tries.
 - A price that is older than the limit after the update is stale. The result gives the time of each price, so that the dashboard can show a stale value as `STYLE.md` section 5.5 says.
 - If a price is absent, the position shows its quantity and cost, and no market value. The totals say that they are incomplete.

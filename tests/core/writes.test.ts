@@ -136,6 +136,56 @@ describe("the write path of the operations", () => {
     ).toMatchObject({ status: "rejected", errors: [{ index: 1, code: "SELL_EXCEEDS_HOLDING" }] });
   });
 
+  // By hand: BUY 1 ETH on 11-01 and SELL 1 ETH on 11-20 are stored. A new SELL 1 on 11-10 has 1 ETH at
+  // its own time, but then the stored sale of 11-20 has 0 ETH. This is the mistake of a wrong date, or
+  // of a sale that the agent records twice (spec 6.6).
+  it("refuses a backdated sale that leaves a later stored sale with less than its quantity", async () => {
+    await write(op({ accountId, asset: eth, quantity: "1", executedAt: "2026-11-01T10:00:00Z" }));
+    await write(op({ accountId, asset: eth, type: "SELL", quantity: "1", executedAt: "2026-11-20T10:00:00Z" }));
+    const backdated = op({ accountId, asset: eth, type: "SELL", quantity: "1", executedAt: "2026-11-10T10:00:00Z" });
+    expect(await tryWrite(backdated)).toMatchObject({ status: "rejected", errors: [{ index: 0, code: "SELL_EXCEEDS_HOLDING" }] });
+    // With a purchase of 1 ETH on 11-05 in the same call, the two sales have their quantity.
+    const withPurchase = await tryWrite(backdated, op({ accountId, asset: eth, quantity: "1", executedAt: "2026-11-05T10:00:00Z" }));
+    expect(withPurchase.status).toBe("written");
+  });
+
+  // A request id is for one write. A new write with a used request id must not get the result of the
+  // old write as its own: the agent then tells the user that the tracker recorded it.
+  it("refuses a used request id with different operations, and gives the first result to the same operations", async () => {
+    const first = await addOperations(deps, agent, { requestId: "same", operations: [op({ accountId, quantity: "21" })] });
+    expect(first.status).toBe("written");
+    const different = await addOperations(deps, agent, { requestId: "same", operations: [op({ accountId, asset: eth, quantity: "22" })] });
+    expect(different).toMatchObject({ status: "rejected", errors: [{ index: -1, code: "REQUEST_ID_REUSED" }] });
+    expect(await countOperations({ quantity: "22" })).toBe(0);
+    const more = await addOperations(deps, agent, {
+      requestId: "same",
+      operations: [op({ accountId, quantity: "21" }), op({ accountId, asset: eth, quantity: "22" })],
+    });
+    expect(more).toMatchObject({ status: "rejected", errors: [{ index: -1, code: "REQUEST_ID_REUSED" }] });
+    // The same operation with a different form of the amount and of the time is a repeat: 10:00Z is 11:00+01:00.
+    const repeat = await addOperations(deps, agent, {
+      requestId: "same",
+      operations: [op({ accountId, quantity: "21.0", executedAt: "2026-12-01T11:00:00+01:00" })],
+    });
+    expect(repeat).toEqual(first);
+    expect(await countOperationsOfRequest("same")).toBe(1);
+  });
+
+  // The human sees in the item that the agent wrote in spite of a warning (spec 7.3, 7.5).
+  it("records the warnings that a call accepted in its activity item", async () => {
+    await seedPrice(deps, { source: "KRAKEN", symbol: "BTC", currency: "EUR", date: "2026-11-10", close: "50000" });
+    const cheap = op({ accountId, unitPrice: "500", executedAt: "2026-11-10T10:00:00Z" });
+    const accepted = await addOperations(deps, agent, { requestId: "w1", operations: [cheap], acceptWarnings: true });
+    if (accepted.status !== "written") throw new Error(`The write gave ${JSON.stringify(accepted)}`);
+    expect((await getActivityItem(deps, human, accepted.activityId)).data).toMatchObject({
+      acceptedWarnings: [{ index: 0, code: "PRICE_FAR_FROM_MARKET" }],
+    });
+    // A write with no warning records none, also with acceptWarnings.
+    const plain = await addOperations(deps, agent, { requestId: "w2", operations: [op({ accountId, quantity: "23" })], acceptWarnings: true });
+    if (plain.status !== "written") throw new Error(`The write gave ${JSON.stringify(plain)}`);
+    expect((await getActivityItem(deps, human, plain.activityId)).data).not.toHaveProperty("acceptedWarnings");
+  });
+
   it("writes all the operations or none", async () => {
     const r = await addOperations(deps, agent, {
       requestId: "r1",

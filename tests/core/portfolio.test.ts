@@ -173,6 +173,30 @@ describe("the price update and the portfolio reads", () => {
     expect((await getContext(deps, human)).callsign).toBeNull();
   });
 
+  // The totals are incomplete only if a HELD position has no price. ACME (MANUAL, no price) has the
+  // quantity 0: its buy is void, thus its history is incomplete and the portfolio still shows it.
+  // Nothing that the user holds has no price. By hand: 2 BTC x 100 = 200.
+  it("does not mark the totals as incomplete for a shown position with the quantity 0 and no price", async () => {
+    const { userId, human } = await makeUser(deps, { timeZone: "UTC" });
+    const accountId = (await makeAccount(deps, human)).id;
+    const agent = await makeAgent(deps, userId);
+    const acme = { source: "MANUAL" as const, symbol: "ACME", name: "Acme", assetClass: "STOCK" as const };
+    const written = await write(
+      agent,
+      op({ accountId, quantity: "2" }),
+      op({ accountId, asset: acme, executedAt: "2026-12-02T10:00:00Z" }),
+      op({ accountId, asset: acme, type: "SELL", executedAt: "2026-12-03T10:00:00Z" }),
+    );
+    await voidOperation(deps, agent, written.operations[1].id);
+    const { positions, totals } = await getPortfolio(deps, human);
+    expect(positions.map((p) => [p.asset.symbol, p.quantity, p.historyIncomplete])).toEqual([
+      ["BTC", "2", false],
+      ["ACME", "0", true],
+    ]);
+    expect(totals.marketValue).toBe("200");
+    expect(totals.incomplete).toBe(false);
+  });
+
   it("marks a past day's close as stale, also if it was fetched a minute ago (R27)", async () => {
     // The user holds 1 ETH. The only stored row is the close of 2026-12-07, fetched at 09:59 of
     // 2026-12-08 (one minute before now). The provider is down, thus the read cannot get today's price.

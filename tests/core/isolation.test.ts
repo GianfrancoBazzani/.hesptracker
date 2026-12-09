@@ -277,8 +277,26 @@ describe("the isolation of the users", () => {
     await rawQuery(deps.db, "INSERT INTO oauth_client (id, client_id, user_id, redirect_uris) VALUES (?, ?, ?, ?)", [randomUUID(), "client-of-A", A.userId, "[]"]);
     await rawQuery(deps.db, "INSERT INTO oauth_client_resource (id, client_id, resource_id) VALUES (?, ?, ?)", [randomUUID(), "client-of-A", "res-of-A"]);
 
+    // A session and a linked GitHub login (it holds the access token of GitHub) of each user, as Better Auth makes them.
+    const at = deps.now().getTime();
+    for (const u of [A, B]) {
+      await rawQuery(deps.db, "INSERT INTO session (id, expires_at, token, created_at, updated_at, user_id) VALUES (?, ?, ?, ?, ?, ?)", [
+        randomUUID(), at + 3_600_000, randomUUID(), at, at, u.userId,
+      ]);
+      await rawQuery(
+        deps.db,
+        "INSERT INTO auth_account (id, account_id, provider_id, user_id, access_token, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [randomUUID(), randomUUID(), "github", u.userId, "gho_test", at, at],
+      );
+    }
+    const before = await snapshotOfUser(deps, A.userId);
+    expect(before.session).toHaveLength(1);
+    expect(before.auth_account).toHaveLength(1);
+    const ofB = await snapshotOfUser(deps, B.userId);
+
     await deleteUserAccount(deps, A.human);
     expect(await rawQuery(deps.db, "SELECT id FROM oauth_client_resource WHERE client_id = 'client-of-A'")).toHaveLength(0);
+    expect(await snapshotOfUser(deps, B.userId)).toEqual(ofB); // each record of user B stays, also its session and its login
 
     // snapshotOfUser reads each table with a user column from the schema, thus a new table is checked with no change
     for (const [table, rows] of Object.entries(await snapshotOfUser(deps, A.userId))) expect(rows, table).toEqual([]);

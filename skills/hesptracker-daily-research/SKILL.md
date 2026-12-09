@@ -21,9 +21,10 @@ Not for recording an operation: follow the instructions of the .hespTracker MCP 
 1. Call `get_context`: the current time, the time zone, and the base currency.
 2. Call `get_portfolio`. If it gives "No position.", tell the user that there is nothing to research, and stop.
 3. Take the positions in the order of `get_portfolio` (the largest first), at most 8. Research an asset with no price only if it has a public ticker.
-4. For each asset, search the news of the 48 hours before the time of `get_context`. A crypto: its name and ticker. An ETF: its name and the index that it follows. A stock: the company.
-5. Keep a news item only if you opened the article itself and it shows a publication date inside the 48 hours. A search snippet, or a headline on a home page or in a list, is not a source. If there is no time to open an article, leave its item out. Keep at most 2 items for each asset: the ones with the clearest effect on that asset.
-6. Write the briefing in the shape below.
+4. If you have no web search, tell the user that you cannot search the news, give only the **Portfolio** line of the briefing, and stop. "No news in the last 48 hours" is only for an asset that you searched.
+5. For each asset, search the news of the 48 hours before the time of `get_context`. A crypto: its name and ticker. An ETF: its name and the index that it follows. A stock: the company.
+6. Keep a news item only if you opened the article itself and it shows a publication date inside the 48 hours. A search snippet, or a headline on a home page or in a list, is not a source. If there is no time to open an article, leave its item out. Keep at most 2 items for each asset: the ones with the clearest effect on that asset.
+7. Write the briefing in the shape below.
 
 ## The briefing
 
@@ -77,6 +78,7 @@ Give the briefing, then say that the decision is the user's. If the user tells y
 | "No time to open it" under a hurry | Fewer items, each from an opened article |
 | An old article given as news of today | Only the 48 hours before the time of `get_context` |
 | A headline that you could not confirm | Leave it out |
+| "No news in the last 48 hours" with no web search | Say that you cannot search the news, and give only the **Portfolio** line |
 | The full portfolio, position after position | One line for the totals, one line for each asset block |
 | Prices of the news next to the prices of the tracker | A number of a news item stays inside its item |
 

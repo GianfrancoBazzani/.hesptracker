@@ -53,7 +53,9 @@ export function AllocationView({ allocation: a, showAll, display }: { allocation
   // The header of the value column says what the amount is: a market value, or an invested amount.
   const valueColumn = `${market ? "Value" : "Invested"}${a.currency ? ` ${a.currency}` : ""}`;
   const block = { showAll, valueColumn, locale };
-  const noRow = u ? "No position of this view has a price." : a.unassigned.length > 0 ? "No position is assigned to this account." : "This account holds no position.";
+  // An account with an unknown value (—) has holdings that the tracker cannot value; an empty account has the value 0.
+  const unknown = a.scope !== null && a.byAccount.rows.find((r) => r.key === a.scope?.accountId)?.value === null;
+  const noRow = u ? "No position of this view has a price." : unknown ? "No position is assigned to this account." : "This account holds no position.";
   const none = <EmptyState><p>{noRow}</p></EmptyState>;
   return (
     <>

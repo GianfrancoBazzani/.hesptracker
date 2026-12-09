@@ -270,6 +270,10 @@ test("Allocation: no position, and a position that no account holds", () => {
   expect(count(blockOf(html, "by-account"), "—")).toBe(4);                        // Main and the broker account: unknown, not 0
   const ofMain = allocationView({ ...samplePortfolio, positions: [oversold] }, { basis: "MARKET", accountId: "acc-1" });
   expect(count(ofMain.html, "No position is assigned to this account.")).toBe(2);
+  // An empty account has the value 0, not unknown: it holds no position, even if a position is unassigned.
+  const ofEmpty = allocationView({ ...samplePortfolio, positions: [oversold] }, { basis: "MARKET", accountId: "acc-4" });
+  expect(count(ofEmpty.html, "This account holds no position.")).toBe(2);
+  expect(ofEmpty.html).not.toContain("No position is assigned to this account.");
   expect(html).not.toContain("account=UNASSIGNED");
 });
 

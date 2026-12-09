@@ -50,7 +50,8 @@ function format(value: number, kind: NumKind, locale: string, compact: boolean):
 // The one place of the sign and zero logic (section 5.2). A value that rounds to zero has no sign.
 function signed(value: number, kind: NumKind, locale: string, compact: boolean, change: boolean) {
   const body = format(value, kind, locale, compact);
-  const isZero = Number(body.replace(/[^\d]/g, "")) === 0;
+  // The zero check reads the en-US form: a locale with its own digits (fa-IR, ar-EG) has no ASCII digit.
+  const isZero = Number(format(value, kind, "en-US", compact).replace(/[^\d]/g, "")) === 0;
   const negative = value < 0 && !isZero;
   const sign = change ? (isZero ? "" : negative ? MINUS : "+") : negative ? MINUS : "";
   const direction: "up" | "down" | "zero" = isZero ? "zero" : negative ? "down" : "up";

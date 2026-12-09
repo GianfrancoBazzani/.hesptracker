@@ -11,7 +11,7 @@ import {
   type AgentPatch,
   type AgentRow,
 } from "@/db/queries/agent";
-import { getLatestConsentTime, getOAuthClientName, revokeClientForUser } from "@/db/queries/auth";
+import { getLatestConsentTime, getOAuthClientName, revokeClientForUser, userExists } from "@/db/queries/auth";
 import { addActivity } from "./activity";
 import { requireHuman, type Actor, type AgentActor } from "./actor";
 import { isValidCallsign, makeCallsign } from "./callsign";
@@ -31,16 +31,33 @@ const DEFAULT_AGENT_NAME = "Agent";
 // callsign between the read and the insert; the next try reads the records again.
 const CREATE_TRIES = 3;
 
-// The name of the OAuth client, for the Consent page, or null.
-export function getClientName(deps: Deps, clientId: string): Promise<string | null> {
-  return getOAuthClientName(deps.db, clientId);
+// The OAuth client, for the Consent page. The name is the text that the client gives about itself:
+// any client can give the name of a known agent. The origin is the identity that the client cannot
+// choose: the host of its Client ID Metadata Document (the client id is the URL of that document),
+// or the client id itself if it is not a URL.
+export async function getConsentClient(deps: Deps, clientId: string): Promise<{ name: string | null; origin: string }> {
+  return { name: await getOAuthClientName(deps.db, clientId), origin: clientOrigin(clientId) };
+}
+
+function clientOrigin(clientId: string): string {
+  try {
+    return new URL(clientId).host || clientId;
+  } catch {
+    return clientId;
+  }
 }
 
 // The check of the MCP route for each request: the token of a removed agent is refused, also if it
-// is a JWT that is still valid. A client with no record passes. It writes nothing.
+// is a JWT that is still valid. A client with no record passes only if its user exists: the deletion
+// of a user account removes the agent records, and its tokens stay valid until they expire. It
+// writes nothing.
 export async function checkAgentAccess(deps: Deps, input: ClientOfUser): Promise<void> {
   const row = await findAgentByClient(deps.db, input.userId, input.clientId);
-  if (row && row.removedAt !== null && !(await hasNewConsent(deps.db, input.userId, row))) throw agentRemoved();
+  if (!row) {
+    if (!(await userExists(deps.db, input.userId))) throw userDeleted();
+    return;
+  }
+  if (row.removedAt !== null && !(await hasNewConsent(deps.db, input.userId, row))) throw agentRemoved();
 }
 
 // The actor of a tool call. The first call of a client creates its record and adds AGENT_ADDED. A
@@ -76,7 +93,7 @@ export async function updateAgent(
   const changes: AgentPatch = {};
   if (patch.callsign !== undefined) {
     if (!isValidCallsign(patch.callsign))
-      throw new CoreError("CALLSIGN_INVALID", "A callsign is 3 or 4 uppercase letters A to Z, for example IMP. SYNC is reserved.");
+      throw new CoreError("CALLSIGN_INVALID", "A callsign is 3 or 4 uppercase letters A to Z, for example IMP. SYNC and YOU are reserved.");
     changes.callsign = patch.callsign;
   }
   if (patch.name !== undefined) {
@@ -163,6 +180,12 @@ function agentRemoved(): CoreError {
     "AGENT_REMOVED",
     "The user removed this agent. Ask the user to connect the agent again; the new consent brings it back.",
   );
+}
+
+// The same code as a removed agent: the MCP route gives the 401 challenge, and the client asks for a
+// new login.
+function userDeleted(): CoreError {
+  return new CoreError("AGENT_REMOVED", "The user account of this agent does not exist. Ask the user to connect the agent again.");
 }
 
 function toView(row: AgentRow): AgentView {

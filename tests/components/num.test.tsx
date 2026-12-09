@@ -23,3 +23,14 @@ test("Num, ChangePill, and RelTime format by the rules of STYLE.md section 5", (
   expect(html(<RelTime at="2026-12-08T23:30:00.000Z" display={madrid} full />)).toContain("2026-12-09 00:30");
   expect(html(<RelTime at="2026-12-09T07:58:00.000Z" display={madrid} />)).toContain("2m");
 });
+
+// A locale with its own digits (fa-IR: ۰ to ۹). The sign and the colour come from the value, and not
+// from the ASCII digits of the formatted text: there are none in such a locale.
+test("Num and ChangePill keep the sign and the colour in a locale with its own digits", () => {
+  const loss = html(<Num value={-500} kind="money" change locale="fa-IR" />);
+  expect(loss).toContain("−");
+  expect(loss).toContain("text-down");
+  expect(html(<Num value={500} kind="money" change locale="fa-IR" />)).toContain("text-up");
+  expect(html(<Num value={-0.001} kind="money" change locale="fa-IR" />)).toContain("text-ink-muted"); // it rounds to zero
+  expect(html(<Num value={-500} kind="money" locale="fa-IR" />)).toContain("−");
+});

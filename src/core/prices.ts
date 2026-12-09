@@ -29,7 +29,9 @@ export async function refreshPrices(deps: Deps, scope: { userId?: string }): Pro
 }
 
 // refreshPrices with a stop signal (R36): after the signal aborts, no pair starts, and no price
-// that a provider call gives later is written. The read uses it for its time budget.
+// that a provider call gives later is written. The read uses it for its time budget. With a signal,
+// a pair whose price of the current UTC day is not older than PRICE_MAX_AGE_MS is skipped: each
+// read then uses its budget for the pairs that need a price, and not again for the first pairs.
 export async function refreshPricesUntil(
   deps: Deps,
   scope: { userId?: string },
@@ -43,6 +45,7 @@ export async function refreshPricesUntil(
   let failed = 0;
   for (const pair of openPairs(rows)) {
     if (signal?.aborted) break;
+    if (signal !== null && (await hasFreshPrice(deps, pair))) continue;
     try {
       await refreshPair(deps, pair, signal);
       updated += 1;
@@ -58,6 +61,13 @@ export async function refreshPricesUntil(
     }
   }
   return { updated, failed };
+}
+
+// True if the row of the current UTC day of the pair is not older than PRICE_MAX_AGE_MS.
+async function hasFreshPrice(deps: Deps, pair: PricePair): Promise<boolean> {
+  const now = deps.now();
+  const row = await getPriceRow(deps.db, pair.assetId, pair.currency, utcDay(now.toISOString()));
+  return row !== null && now.getTime() - Date.parse(row.fetchedAt) <= PRICE_MAX_AGE_MS;
 }
 
 // The pairs of the open positions, by symbol, then currency, then asset id. A user with no base

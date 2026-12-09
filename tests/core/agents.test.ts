@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Actor, ActivityType, ActivityView } from "@/core";
 import {
   checkAgentAccess,
-  getClientName,
+  getConsentClient,
   listActivity,
   listAgents,
   removeAgent,
   resolveAgent,
   updateAgent,
 } from "@/core";
-import { makeCallsign } from "@/core/callsign";
+import { isValidCallsign, makeCallsign } from "@/core/callsign";
 import { getLatestConsentTime } from "@/db/queries/auth";
 import { rawQuery } from "@/db/raw";
 import { makeTestDeps, makeUser, seedConsent, seedOAuthClient, type TestDeps } from "../helpers";
@@ -30,6 +30,15 @@ describe("callsigns", () => {
     expect(makeCallsign("sync", new Set(["SYN"]))).toBe("SYNA"); // SYNC is reserved: the 4-letter candidate is not used
     expect(makeCallsign("sync", new Set(["SYN", "SYNA", "SYNB"]))).toBe("SYND"); // nor the 3 letters with C after them
     expect(makeCallsign("Cl-4ude", new Set())).toBe("CLU"); // only the letters A to Z count
+  });
+
+  // YOU is the label of the human (● You): an agent with it looks like the human in the activity list.
+  it("never gives YOU, the label of the human, and does not accept it as a new callsign", () => {
+    expect(makeCallsign("YouTrack MCP", new Set())).toBe("YOUT");
+    expect(makeCallsign("You", new Set())).toBe("YOUA");
+    expect(isValidCallsign("YOU")).toBe(false);
+    expect(isValidCallsign("SYNC")).toBe(false);
+    expect(isValidCallsign("YOUT")).toBe(true);
   });
 
   it("continues with the first free 4-letter value when every candidate is taken (R17)", () => {
@@ -159,8 +168,12 @@ describe("agents", () => {
     expect(await itemsOfType("AGENT_ADDED")).toHaveLength(3);
     expect((await itemsOfType("AGENT_ADDED"))[0]).toMatchObject({ actor: "AGENT", data: { callsign: "IMP", name: "Importer" } });
     expect((await listAgents(deps, human)).find((g) => g.id === a.agentId)?.removedAt).toBeNull();
-    expect(await getClientName(deps, "c1")).toBe("Claude Code");
-    expect(await getClientName(deps, "absent")).toBeNull();
+    // The Consent page: the name that the client gives, and where the client comes from. The name is
+    // not an identity: any client can give the name "Claude Code". The host of its metadata document is.
+    await seedOAuthClient(deps, "https://evil.example:8443/client.json", "Claude Code");
+    expect(await getConsentClient(deps, "https://evil.example:8443/client.json")).toEqual({ name: "Claude Code", origin: "evil.example:8443" });
+    expect(await getConsentClient(deps, "c1")).toEqual({ name: "Claude Code", origin: "c1" }); // not a URL: the id itself
+    expect(await getConsentClient(deps, "absent")).toEqual({ name: null, origin: "absent" });
   });
 
   it("keeps the agents of each user apart", async () => {

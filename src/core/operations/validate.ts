@@ -155,6 +155,43 @@ export function heldBeforeSale(sale: PositionInput, operations: PositionInput[])
 }
 
 // The message of SELL_EXCEEDS_HOLDING, or null if the held quantity covers the sale.
+// The stored sales that the operations of a call make larger than the held quantity: `stored` covers
+// such a sale, and `all` (the stored operations with the operations of the call) does not. A sale
+// that `stored` already does not cover is not in the result.
+export function salesMadeUncovered(stored: PositionInput[], all: PositionInput[]): PositionInput[] {
+  const exceeds = (sale: PositionInput, operations: PositionInput[]) => D(sale.quantity).gt(D(heldBeforeSale(sale, operations)));
+  return stored.filter((operation) => operation.type === "SELL" && !exceeds(operation, stored) && exceeds(operation, all));
+}
+
+export function uncoversLaterSaleMessage(sale: PositionInput, later: PositionInput): string {
+  return `With this sale of ${sale.quantity} at ${sale.executedAt}, the stored sale of ${later.quantity} at ${later.executedAt} is larger than the held quantity. Check the date and the quantity of this sale, and list_operations to see if it is already recorded. If it is correct, record the missing purchase first.`;
+}
+
+// True if the operations of a call are the operations of the item, in the same sequence. The item
+// holds each operation in its normalized form, as parseOperation gives it. The account is not
+// compared: the item holds only its name.
+export function sameAsSnapshots(
+  inputs: unknown,
+  snapshots: { type: string; symbol: string; quantity: Amount; unitPrice: Amount; fee: Amount; currency: string; executedAt: string }[],
+): boolean {
+  if (!Array.isArray(inputs) || inputs.length !== snapshots.length) return false;
+  return inputs.every((value, index) => {
+    const parsed = parseOperation(value);
+    if ("issues" in parsed) return false;
+    const a = parsed.operation;
+    const b = snapshots[index];
+    return (
+      a.type === b.type &&
+      a.asset.symbol === b.symbol &&
+      a.quantity === b.quantity &&
+      a.unitPrice === b.unitPrice &&
+      a.fee === b.fee &&
+      a.currency === b.currency &&
+      a.executedAt === b.executedAt
+    );
+  });
+}
+
 export function sellExceedsHolding(sale: PositionInput, held: Amount): string | null {
   if (!D(sale.quantity).gt(D(held))) return null;
   return `At ${sale.executedAt} the user holds ${held} of this asset, less than the sale of ${sale.quantity}. Record the missing purchase first.`;

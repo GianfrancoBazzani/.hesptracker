@@ -1,6 +1,7 @@
 // The checks of a write of operations (spec 7.3) that need no database: the format of each field,
 // the currency, the held quantity of a sale, the duplicate, and the distance from the market price.
 // write.ts reads the data that the checks need and calls them.
+import { createHash } from "node:crypto";
 import type { AssetSource } from "@/providers/price-provider";
 import { D, parseAmount, type Amount } from "../decimal";
 import type { ErrorCode } from "../errors";
@@ -168,20 +169,26 @@ export function uncoversLaterSaleMessage(sale: PositionInput, later: PositionInp
   return `With this sale of ${sale.quantity} at ${sale.executedAt}, the stored sale of ${later.quantity} at ${later.executedAt} is larger than the held quantity. Check the date and the quantity of this sale, and list_operations to see if it is already recorded. If it is correct, record the missing purchase first.`;
 }
 
-// True if the operations of a call are the operations of the item, in the same sequence. The item
-// holds each operation in its normalized form, as parseOperation gives it. The account is not
-// compared: the item holds only its name.
+// parseOperation constructs the normalized payload with a fixed key order for every operation.
+export function operationRequestFingerprint(operations: ParsedOperation[]): string {
+  return createHash("sha256").update(JSON.stringify(operations)).digest("hex");
+}
+
+// Older activity items have no fingerprint. Use their original values for fields the sync can
+// change and the corresponding operation row for fields the item did not record.
 export function sameAsSnapshots(
-  inputs: unknown,
+  inputs: ParsedOperation[],
   snapshots: { type: string; symbol: string; quantity: Amount; unitPrice: Amount; fee: Amount; currency: string; executedAt: string }[],
+  rows: { accountId: string; asset: { source: string }; note: string | null }[],
 ): boolean {
-  if (!Array.isArray(inputs) || inputs.length !== snapshots.length) return false;
-  return inputs.every((value, index) => {
-    const parsed = parseOperation(value);
-    if ("issues" in parsed) return false;
-    const a = parsed.operation;
+  if (inputs.length !== snapshots.length || rows.length !== snapshots.length) return false;
+  return inputs.every((a, index) => {
     const b = snapshots[index];
+    const row = rows[index];
     return (
+      a.accountId === row.accountId &&
+      a.asset.source === row.asset.source &&
+      a.note === row.note &&
       a.type === b.type &&
       a.asset.symbol === b.symbol &&
       a.quantity === b.quantity &&

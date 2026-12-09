@@ -322,6 +322,19 @@ describe("the sync run", () => {
     expect(await storedCursor(f.deps, f.connectionId)).toBe("F119");
   });
 
+  // The exchange says that more orders remain, but it gives the same page and the same cursor again
+  // (for example, more closed orders in one second than a page holds). The run cannot get the later
+  // orders. It must say so: a DONE run with the later trades absent is an error with no sign.
+  it("fails, and does not say DONE, if more orders remain and the cursor does not move", async () => {
+    const s = await userWithConnection([]);
+    s.deps.connector.getClosedOrdersAfter = async () => ({ orders: [k("S1", "BTC", "EUR", "BUY", "1")], nextCursor: "S1", hasMore: true });
+    const stuck = await syncNow(s.deps, s.human, { connectionId: s.connectionId });
+    expect(stuck).toMatchObject({ status: "FAILED", written: 1, hasMore: true, error: { code: "CONNECTOR_UNAVAILABLE" } });
+    expect(await getActivityItem(s.deps, s.human, stuck.activityId)).toMatchObject({ status: "FAILED", data: { written: 1 } });
+    expect((await listConnections(s.deps, s.human))[0]).toMatchObject({ lastSyncAt: null, syncing: false });
+    expect((await listConnections(s.deps, s.human))[0].lastError).toMatch(/^CONNECTOR_UNAVAILABLE: /);
+  });
+
   it("fails if the price provider is down for a new asset, and the order is not lost", async () => {
     const pv = await userWithConnection([k("P1", "ETH", "EUR", "BUY", "1")]);
     pv.deps.prices.failAll();

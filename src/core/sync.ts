@@ -132,8 +132,14 @@ export async function runSync(deps: SyncDeps, actor: SyncActor, connectionId: st
         hasMore = page.hasMore;
         longestPageMs = Math.max(longestPageMs, deps.now().getTime() - startedAt);
         const remainingMs = deadline.getTime() - deps.now().getTime();
-        // A cursor that did not move would give the same page again.
-        if (!hasMore || !moved || remainingMs <= 0 || remainingMs < longestPageMs) break;
+        // A cursor that did not move would give the same page again. If more orders remain, the run
+        // cannot get them: this is an error, and not the end of a correct run.
+        if (hasMore && !moved)
+          throw new CoreError(
+            "CONNECTOR_UNAVAILABLE",
+            "The exchange gave the same page of orders again, thus the sync cannot get the later orders. Tell the team: the sync of this connection needs a correction.",
+          );
+        if (!hasMore || remainingMs <= 0 || remainingMs < longestPageMs) break;
       }
     } catch (thrown) {
       error = failureOf(deps, connection.id, thrown, secrets);

@@ -76,7 +76,7 @@ export async function updateAgent(
   const changes: AgentPatch = {};
   if (patch.callsign !== undefined) {
     if (!isValidCallsign(patch.callsign))
-      throw new CoreError("CALLSIGN_INVALID", "A callsign is 3 or 4 uppercase letters A to Z, for example IMP. SYNC is reserved.");
+      throw new CoreError("CALLSIGN_INVALID", "A callsign is 3 or 4 uppercase letters A to Z, for example IMP. SYNC and YOU are reserved.");
     changes.callsign = patch.callsign;
   }
   if (patch.name !== undefined) {

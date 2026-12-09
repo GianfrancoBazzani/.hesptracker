@@ -10,7 +10,7 @@ import {
   resolveAgent,
   updateAgent,
 } from "@/core";
-import { makeCallsign } from "@/core/callsign";
+import { isValidCallsign, makeCallsign } from "@/core/callsign";
 import { getLatestConsentTime } from "@/db/queries/auth";
 import { rawQuery } from "@/db/raw";
 import { makeTestDeps, makeUser, seedConsent, seedOAuthClient, type TestDeps } from "../helpers";
@@ -30,6 +30,15 @@ describe("callsigns", () => {
     expect(makeCallsign("sync", new Set(["SYN"]))).toBe("SYNA"); // SYNC is reserved: the 4-letter candidate is not used
     expect(makeCallsign("sync", new Set(["SYN", "SYNA", "SYNB"]))).toBe("SYND"); // nor the 3 letters with C after them
     expect(makeCallsign("Cl-4ude", new Set())).toBe("CLU"); // only the letters A to Z count
+  });
+
+  // YOU is the label of the human (● You): an agent with it looks like the human in the activity list.
+  it("never gives YOU, the label of the human, and does not accept it as a new callsign", () => {
+    expect(makeCallsign("YouTrack MCP", new Set())).toBe("YOUT");
+    expect(makeCallsign("You", new Set())).toBe("YOUA");
+    expect(isValidCallsign("YOU")).toBe(false);
+    expect(isValidCallsign("SYNC")).toBe(false);
+    expect(isValidCallsign("YOUT")).toBe(true);
   });
 
   it("continues with the first free 4-letter value when every candidate is taken (R17)", () => {

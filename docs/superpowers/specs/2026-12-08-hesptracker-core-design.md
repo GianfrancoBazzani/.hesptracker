@@ -302,7 +302,7 @@ Rules for all the tables:
 
 - An agent is one MCP client of one user, for example Claude Code of that user.
 - The first tool call of a new client creates the agent record.
-- The core makes the callsign from the name of the client: 3 or 4 uppercase letters, unique for that user. The human can change the callsign and the name in the Agents page.
+- The core makes the callsign from the name of the client: 3 or 4 uppercase letters, unique for that user. The human can change the callsign and the name in the Agents page. **[Proposal]** The callsign `YOU` is reserved, because `● You` is the label of the human (see 5.2).
 - **[Decided]** The sync is not an agent. It is a third actor with the fixed label `◆ SYNC` (see 5.2). It has no agent record. The callsign `SYNC` is reserved.
 - **Remove an agent.** The human can remove an agent in the Agents page. This revokes the tokens and the consent of that client. The record stays, because old activity items refer to it. This is the control that stops an agent.
 - **[Decided]** If the client of a removed agent gets a new consent, its first tool call clears the removal time of the record and adds a new-agent item. The callsign and the name stay.

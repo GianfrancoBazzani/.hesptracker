@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { signOutAction } from "@/app/actions/account";
 import { attempt, REQUEST_FAILED } from "./display";
 import { Notice } from "./notice";
-import { applyTheme } from "./theme-switch";
+import { applyTheme } from "./theme";
 
 export const pages = [
   { href: "/", label: "Overview" },

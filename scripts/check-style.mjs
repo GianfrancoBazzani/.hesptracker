@@ -24,6 +24,8 @@ function files(dir) {
 const matches = [];
 for (const file of [...files("src/app"), ...files("src/components")]) {
   if (file.endsWith("globals.css")) continue;
+  // The favicon is the one emoji of the application (STYLE.md 9, rule 4).
+  if (file === join("src", "app", "icon.svg")) continue;
   readFileSync(file, "utf8").split("\n").forEach((line, i) => {
     // The recipe of STYLE.md 16.2 holds the two theme colors of the browser.
     if (file.endsWith(join("app", "layout.tsx")) && /prefers-color-scheme: (dark|light)\)", color: "#/.test(line)) return;

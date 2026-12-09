@@ -12,6 +12,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Not the Sign-in page, the API routes, the OAuth metadata, or the static files.
-  matcher: ["/((?!sign-in(?:/|$)|api/|\\.well-known/|_next/static|_next/image|favicon\\.ico).*)"],
+  // Not the Sign-in page, the API routes, the OAuth metadata, or the static files. The favicon
+  // (src/app/icon.svg) is a static file: the Sign-in page shows it to a browser with no session.
+  matcher: ["/((?!sign-in(?:/|$)|api/|\\.well-known/|_next/static|_next/image|favicon\\.ico|icon\\.svg$).*)"],
 };

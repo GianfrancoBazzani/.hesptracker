@@ -107,7 +107,7 @@ The colors have three layers.
 Rules:
 
 1. `<html>` has `data-theme="light"` or `data-theme="dark"`. The semantic tokens take their values from it.
-2. At the first visit, the theme follows `prefers-color-scheme`. The user can pick `Light`, `Dark`, or `System` in the header and in settings. The choice is saved and set before the first paint.
+2. At the first visit, the theme follows `prefers-color-scheme`. The user can pick `Light`, `Dark`, or `System` in settings. The `⇧⌘L` key switches between light and dark. The header has no theme control. The choice is saved and set before the first paint.
 3. A part of a page can use the other theme: put `data-theme` on its container. Use this only for previews, never for decoration.
 4. A component never reads the theme. If a component needs a different value in one theme, add a semantic token.
 5. Do not use pure black (`#000000`). Pure white (`#FFFFFF`) is allowed only as `--raised` in the light theme.
@@ -400,7 +400,7 @@ Rules:
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│ PORTFOLIO  Overview Activity Agents   (Light|Dark) (◆ Ask an agent ⌘K) │ header 72px
+│ PORTFOLIO  Overview Activity Agents                (◆ Ask an agent ⌘K) │ header 72px
 ├──────────────────────────────────────────────────────────────────────┤
 │                                                                      │ 48px
 │ Net asset value                                  (1W 1M YTD 1Y All)  │
@@ -422,8 +422,9 @@ Rules:
 | Part | Rule |
 | --- | --- |
 | Column | `max-width: 1120px`, centered. Side padding `clamp(20px, 4vw, 40px)` |
-| Header | Height 72px. Logotype, main links, spacer, theme switch, ask button. Bottom hairline. Not sticky |
+| Header | Height 72px. Logotype, main links, spacer, ask button. Bottom hairline. Not sticky |
 | Blocks | A vertical stack. 48px after the header and after the hero, 56px between other blocks |
+| Width in a block | Fields, a row of fields, and a line of code use the full width of the column. Only prose has the limit of 68 characters (section 4.3) |
 | Two blocks side by side | A `flex-wrap` row, gap 56px. Main block `flex: 2 1 520px`, side block `flex: 1 1 300px` |
 | Footer | Top hairline, padding-top 16px, `type-caption`, `ink-muted` |
 
@@ -446,7 +447,7 @@ A new page uses the same column and at most four blocks.
 | --- | --- |
 | 1024px or more | Two blocks side by side where the page has them |
 | 640px to 1023px | Blocks stack. The stat row has 2 columns |
-| Less than 640px | The header keeps the logotype, the ask button as `◆ Ask`, and the theme switch moves to settings. The main links move to a bottom bar. Tables hide the weight column |
+| Less than 640px | The header keeps the logotype and the ask button as `◆ Ask`. The main links move to a bottom bar. Tables hide the weight column |
 
 ### 7.5 Sizes of controls
 
@@ -499,7 +500,8 @@ Rules:
 
 1. Do not add a glyph without adding it here.
 2. A glyph next to a word has `aria-hidden="true"`. A glyph alone needs an `aria-label`.
-3. No emoji. No icon font. No SVG icon set. The theme switch uses the words `Light` and `Dark`, not a sun and a moon.
+3. No emoji. No icon font. No SVG icon set. The theme control uses the words `Light`, `Dark`, and `System`, not a sun and a moon.
+4. The favicon is the one exception to rule 3: `src/app/icon.svg` shows the emoji `📈` (a chart that goes up). The tab of a browser is not a part of a page. Do not use this emoji, or a different one, in a page.
 
 ---
 
@@ -552,7 +554,7 @@ Every component below uses only semantic tokens, so it needs no change between t
 
 ### 11.3 Segmented control
 
-Used for periods, filters, and the theme switch.
+Used for periods, filters, and the theme control of the settings.
 
 | Part | Rule |
 | --- | --- |
@@ -647,7 +649,7 @@ Rules: no zebra stripes. Eight rows at most on the Overview. One sort; the sorte
 
 ### 11.14 Header and footer
 
-- Header: 72px, bottom hairline. Logotype `type-logo`. Links `type-body`, gap 24px, current `ink`, others `ink-muted`. Then the theme switch (segmented, `Light` `Dark`) and the ask button.
+- Header: 72px, bottom hairline. Logotype `type-logo`. Links `type-body`, gap 24px, current `ink`, others `ink-muted`. Then the ask button. No theme control: it is in settings.
 - Footer: top hairline, `type-caption`, `ink-muted`. `●` in `up` and `MCP connected · 3 agents`, or `○` in `down` and `MCP offline`. The time on the right in `type-num-sm`.
 
 ---
@@ -807,7 +809,7 @@ P&L, quantity, price, and cost are on the position page.
 2. Up and down always have a sign or an arrow.
 3. Every status has a word, not only a glyph or a color.
 4. Use real elements: `<button>`, `<a href>`, `<input>` with `<label>`, `<table>` with `<th scope>`, `<dl>` for stats, `<ul>` for lists.
-5. The theme switch is a group of two buttons with `aria-pressed`. `System` is in settings.
+5. The theme control is in settings: a radio group with `Light`, `Dark`, and `System`.
 6. Each block is a `<section>` with `aria-labelledby` on its heading.
 7. Live values do not announce each change. A new proposal announces once, politely.
 8. Every action works with the keyboard. Focus is always visible.
@@ -1069,25 +1071,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 }
 ```
 
-### 16.3 Theme switch: `src/components/theme-switch.tsx`
+### 16.3 Theme change: `src/components/theme.ts`
 
-```tsx
-"use client";
-import { useSyncExternalStore } from "react";
-
+```ts
 type Theme = "light" | "dark";
 
-// The theme lives on <html data-theme>. The switch reads it, so a change by a key or by the settings shows here too.
-function subscribe(onChange: () => void) {
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  return () => observer.disconnect();
-}
-
-export function useTheme(): Theme | null {
-  return useSyncExternalStore(subscribe, () => document.documentElement.dataset.theme as Theme, () => null);
-}
-
+// The theme lives on <html data-theme>. The settings, the command palette, and the ⇧⌘L key change it with this function.
 // "system" removes the saved choice and takes the theme of the device.
 // shortcut: it does not listen to a later change of the device theme until the next load; add a matchMedia listener if users ask.
 export function applyTheme(next: Theme | "system") {
@@ -1099,30 +1088,9 @@ export function applyTheme(next: Theme | "system") {
   }
   document.documentElement.dataset.theme = next;
 }
-
-export function ThemeSwitch() {
-  const theme = useTheme();
-  return (
-    <div role="group" aria-label="Theme" className="inline-flex gap-0.5 rounded-md bg-bg-subtle p-[3px]">
-      {(["light", "dark"] as const).map((t) => (
-        <button
-          key={t}
-          type="button"
-          aria-pressed={theme === t}
-          onClick={() => applyTheme(t)}
-          className={`type-button h-option rounded-sm px-2.5 transition-colors ${
-            theme === t ? "bg-raised text-ink" : "text-ink-muted hover:text-ink"
-          }`}
-        >
-          {t === "light" ? "Light" : "Dark"}
-        </button>
-      ))}
-    </div>
-  );
-}
 ```
 
-`System` lives in settings: `applyTheme("system")` removes the saved value and takes the theme of the device. The `⇧⌘L` key and the settings use `applyTheme` too.
+The header has no theme control. The settings give `Light`, `Dark`, and `System` with a segmented control, and they call `applyTheme` when the user saves. The `⇧⌘L` key and the `Switch theme` command of the palette call `applyTheme` too.
 
 ### 16.4 Button: `src/components/button.tsx`
 
@@ -1295,7 +1263,7 @@ export function Pill({ tone, small, children }: { tone: Tone; small?: boolean; c
 | Both themes have every token | A test parses `globals.css` and checks that the `dark` and `light` blocks define the same custom properties |
 | Contrast | A test computes the ratios of section 3.6 from `globals.css` and fails under 4.5 (text) or 3 (`control`) |
 | No uppercase utility outside the logotype | Search for `uppercase` outside `type-logo` |
-| No emoji | Search for characters in the Unicode emoji ranges |
+| No emoji | Search for characters in the Unicode emoji ranges. The favicon `src/app/icon.svg` is an exception (section 9, rule 4) |
 | One primary button per page | A test renders each page in both themes and counts `[data-variant="primary"]`. Max 1 |
 | Four blocks per page | A test counts top-level `<section>` elements in `<main>`. Max 4 |
 
@@ -1344,3 +1312,6 @@ The search checks run with `pnpm check:style` (`scripts/check-style.mjs`). They 
 | 2026-12-08 | Amber for the human, violet for agents | The two authors must never be confused |
 | 2026-12-08 | `⌘K` instead of a visible command line | Power without chrome |
 | 2026-12-08 | Words `Light` / `Dark` instead of sun and moon icons | The app has no icon set, and words are clearer |
+| 2026-12-09 | No theme control in the header. The theme is in settings and on `⇧⌘L` | The owner asked for this (issue 19). The user changes the theme rarely, and the header stays calm |
+| 2026-12-09 | A line of code uses the full width of the column, as the fields do. Only prose has the limit of 68 characters | The owner asked for this (issue 20). The command to connect an agent broke in the middle of the host name, and the blocks of the settings had different right edges |
+| 2026-12-09 | The favicon is the emoji `📈` in an SVG file. It is the one emoji of the app | The owner asked for this (issue 21). The tab had no mark. An SVG with one character needs no image file and no icon set |

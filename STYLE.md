@@ -170,7 +170,7 @@ How the values are made:
 
 Rules:
 
-1. Fills: only `accent` on the primary button, the washes on pills and on the proposal, and the warm gold-to-stone categorical scale (`slice-1` to `slice-8`) on the Allocation page and asset price chart. Every other signal use is text.
+1. Fills: only `accent` on the primary button, the washes on pills and on the proposal, and the warm gold-to-stone categorical scale (`slice-1` to `slice-8`) on the Allocation page, and `slice-1` in a chart (section 14). Every other signal use is text.
 2. Outside the Allocation categorical scale (section 3.7), a hue never shows a category.
 3. Amber is the human's, violet is the agents'. Never swap them.
 4. An error is red. A warning is amber. There is no info color.
@@ -225,11 +225,11 @@ Some users can not tell green from red. Never show up or down with color alone: 
 
 ### 3.7 Allocation palette
 
-A restrained 8-step warm gold-to-stone categorical scale derived from the app's amber accent. Used only for slices, dots, inline weight bars on the Allocation page, and the price line (`slice-1`) of the asset dialog. Steps alternate lightness and saturation so neighboring slices stay distinct in both themes without introducing clashing hues.
+A restrained 8-step warm gold-to-stone categorical scale derived from the app's amber accent. Used only for slices, dots, inline weight bars on the Allocation page, and the line (`slice-1`) of a chart: the main chart and the price line of the asset dialog (section 14). Steps alternate lightness and saturation so neighboring slices stay distinct in both themes without introducing clashing hues.
 
 | Token | Class | Dark | Light | Use |
 | --- | --- | --- | --- | --- |
-| `slice-1` | `bg-slice-1` / `stroke-slice-1` | `#FFB547` | `#D98916` | Slice 1, the largest weight. The price line of the asset dialog |
+| `slice-1` | `bg-slice-1` / `stroke-slice-1` | `#FFB547` | `#D98916` | Slice 1, the largest weight. The line of the main chart, and the price line of the asset dialog |
 | `slice-2` | `bg-slice-2` / `stroke-slice-2` | `#C78A2C` | `#EBB93E` | Slice 2 |
 | `slice-3` | `bg-slice-3` / `stroke-slice-3` | `#E8D382` | `#9E6310` | Slice 3 |
 | `slice-4` | `bg-slice-4` / `stroke-slice-4` | `#8F7339` | `#C9A44E` | Slice 4 |
@@ -241,6 +241,8 @@ A restrained 8-step warm gold-to-stone categorical scale derived from the app's 
 These tokens are graphics only, never text colors. Every slice has a matching text row in the list with its label, weight, and value.
 
 Measured on `bg`, the scale goes from 2.28:1 (`slice-8`) to 13.11:1 (`slice-3`) in the dark theme, and from 1.67:1 (`slice-2`) to 5.26:1 (`slice-5`) in the light theme. Some steps are below 3:1. That is allowed because the list gives each group as text, and a gap of 2px separates two slices. Never use a slice color as the only sign of a value.
+
+As the line of a chart, `slice-1` is 11.14:1 on `bg` in the dark theme and 2.55:1 in the light theme (2.79:1 on `raised`, in the asset dialog). That is allowed because the hero, the line of text above the plot, and the text alternative give each value of the chart as text.
 
 ---
 
@@ -789,7 +791,7 @@ A value or a row that an agent changed and the human has not reviewed has a `◆
 | Chart | Section 14.1, 24px below |
 | Stats | Section 11.8, 24px below the chart |
 
-When the pointer moves over the chart, the hero number shows the value at that point and the change shows the change since the start of the period. Moving off restores today.
+When the pointer moves over the chart, the hero number shows the value at that point and the change shows the change since the start of the period. The line of text above the plot shows the date of the point (section 14.1, rule 8). Moving off restores today.
 
 ### 13.2 Holdings
 
@@ -814,18 +816,20 @@ P&L, quantity, price, and cost are on the position page.
 
 ### 14.1 Main chart
 
-1. One line, `ink`, 1.5px, `vector-effect: non-scaling-stroke`.
-2. Below the line, a flat area of `ink` at 5%. No gradient. The same rule in both themes.
+1. One line, `slice-1`, 1.5px, `vector-effect: non-scaling-stroke`.
+2. Below the line, a flat area of `slice-1` at 12%. No gradient. The same rule in both themes.
 3. No grid, no value axis, no legend, no benchmark by default.
 4. Time labels below, after a `line` hairline, `type-num-sm`, `ink-muted`, spread with `justify-content: space-between`.
 5. Height 220px on desktop, 160px on a phone.
-6. Hover or arrow keys: a vertical `1px line-strong` at the point and a 6px `ink` dot. The values show in the hero, not in a tooltip.
+6. Hover or arrow keys: a vertical `1px line-strong` at the point and a 6px dot in the color of the line. The values show in the hero, not in a tooltip.
 7. The line is never green or red.
+8. A line of text above the plot, `type-caption`, `ink-muted`, 12px above it: `Low`, `High`, and `Change` of the period, each number in `type-num-sm`. It is on the right, below the period control; on a phone it is on the left. With the pointer or the arrow keys on the plot, the date of the point replaces these figures. They keep their space, so the plot does not move. There is no value label on the plot.
+9. A series of one day has no line: a 6px dot in the color of the line shows its value.
 
 ### 14.2 Other charts
 
 - A comparison is a second line in `ink-muted`, 1px, dashed `4 3`. Never more than two lines.
-- Asset price (asset dialog): the price line is `slice-1`, 1.5px, with a flat area of `slice-1` at 12% below it. The average cost is a second line on the same value axis: `ink-muted`, 1.5px, dashed `5 3`. It is a line of steps, because the average cost changes only on the day of an operation. A line of text above the plot is the key and holds each value: the price and the average cost of the last point, then `Low`, `High`, and `Change` of the period. With the pointer or the arrow keys on the plot, the key shows the values of that point, and the date replaces the low, the high, and the change. There is no value label on the plot and no tooltip. The time labels and the point marks follow section 14.1.
+- Asset price (asset dialog): the price line and its area follow section 14.1, rules 1 and 2. The average cost is a second line on the same value axis: `ink-muted`, 1.5px, dashed `5 3`. It is a line of steps, because the average cost changes only on the day of an operation. A line of text above the plot is the key and holds each value: the price and the average cost of the last point, then `Low`, `High`, and `Change` of the period. With the pointer or the arrow keys on the plot, the key shows the values of that point, and the date replaces the low, the high, and the change. There is no value label on the plot and no tooltip. The time labels and the point marks follow section 14.1.
 - Bars (P&L by month) use `up` and `down` fills, 2px gap, `radius-xs` on the top corners. Only on detail pages.
 - Every chart has a text alternative: start, end, change, high, and low. The text alternative of a donut is its list.
 
@@ -841,7 +845,7 @@ Only the Allocation page has a donut (section 13.3). It shows the parts of one t
 6. Each row of the list starts with a dot of 8px in the slice token of its slice. A row with no slice keeps the space of the dot. A row after row 8 uses `slice-8`.
 7. The list is the text alternative. The donut has `role="img"` and a label, for example `Chart of the allocation by asset`.
 8. The pointer on a slice, or the pointer or the focus on a row, makes one slice active: its stroke is 28px, the center shows it, and its row has `bg-bg-subtle`. The other slices do not change. No slice is dimmed, and no text becomes amber (section 3.5, rule 7). The pointer on the slice `Other` marks each row that is a part of it. A click on an asset slice opens the asset dialog; a click with a modifier key on the ticker of a row opens the position page.
-9. The slice tokens are only for the slices, the dots, the weight bars, and the price line of the asset dialog. Do not use them for text.
+9. The slice tokens are only for the slices, the dots, the weight bars, and the line of a chart (`slice-1`, sections 14.1 and 14.2). Do not use them for text.
 
 ---
 
@@ -1394,3 +1398,4 @@ The search checks run with `pnpm check:style` (`scripts/check-style.mjs`). They 
 | 2026-12-09 | Warm gold-to-stone categorical palette (`slice-1`..`slice-8`), interactive Allocation donuts, and the asset dialog | Monochrome rings made the Allocation page too sober. Deriving an 8-step gold-to-stone scale from `--accent` adds warmth and distinction while staying cohesive. Bidirectional donut/list hover and a click-to-inspect asset dialog with the price and the average cost let the user explore holdings without leaving the page |
 | 2026-12-09 | Review of the Allocation design. A signal color is not a hover state. The active slice is thicker, and no slice is dimmed. The asset dialog has one close control and no repeated figure, and it uses the names of the position page: `Average cost`, `Invested`, `Price`, `Weight`, `Operations` | Amber asks the human to decide: as a hover color it lost that meaning. A dimmed ring made the dark slices hard to see in the dark theme. One number had two names on two screens, and showed three times in one dialog. The average cost includes the fees, thus `Average unit price` was not the correct name |
 | 2026-12-09 | The summary of the Allocation page has no composition ribbon, and the center of a donut is empty at rest | The owner selected this. The ribbon showed the same composition as the donut `By asset` directly below it, and the count in the center repeated the count of the heading. Principle 1: less, then less again |
+| 2026-12-09 | The main chart has the style of the chart of the asset dialog: the line and its area are `slice-1`, and a line of text above the plot gives the low, the high, and the change of the period, or the date of a point | The owner asked for this. The Overview page and the position page had an `ink` line, and the asset dialog had a gold line: one product had two chart styles. The hero showed the value of a point and not its date, and no text on the screen gave the change of the period |

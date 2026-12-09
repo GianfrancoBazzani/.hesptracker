@@ -1,10 +1,8 @@
-import { randomUUID } from "node:crypto";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { user } from "@/db/auth-schema";
-import { createDb, inTransaction, type Db } from "@/db/client";
+import { inTransaction, type Db } from "@/db/client";
 import { migrate } from "@/db/migrate";
+import { createTempDb } from "../temp-db";
 
 const OUTER_QUERY = /outside its open transaction/;
 
@@ -27,7 +25,7 @@ describe("a query on the outer Db inside its transaction", () => {
   let db: Db;
 
   beforeAll(async () => {
-    db = createDb(`file:${join(tmpdir(), `hesptracker-client-${randomUUID()}.db`)}`);
+    db = createTempDb("client");
     await migrate(db);
   });
 

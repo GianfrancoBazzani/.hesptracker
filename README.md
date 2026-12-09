@@ -23,37 +23,19 @@ The server makes no model call. The model is in your own agent.
 
 ## Try it
 
-> **Live app:** https://hesptracker.204-168-128-106.sslip.io
->
-> **MCP server for your agent:** `https://hesptracker.204-168-128-106.sslip.io/api/mcp`
+**Live app:** https://hesptracker.204-168-128-106.sslip.io · **MCP server:** `https://hesptracker.204-168-128-106.sslip.io/api/mcp`
 
-Sign in with GitHub. Only the GitHub accounts in the allowlist of the deploy can create an account.
+Connect one or more agents. Each one gets its own callsign, so the dashboard shows who changed what:
 
-### Connect your agent
-
-.hespTracker works with different agents. It is a standard remote MCP server, with HTTP and OAuth: an MCP client that follows the MCP authorization spec can connect to it. We use these two:
-
-| Agent | How to connect |
-| --- | --- |
-| Claude Code | Run `claude mcp add --transport http hesptracker https://hesptracker.204-168-128-106.sslip.io/api/mcp`. Then run `/mcp`, select `hesptracker`, and sign in with GitHub. |
-| Claude | Open Settings, then Connectors, then Add custom connector, and paste the MCP URL. |
-
-You sign in with GitHub and select `Allow` on the Consent page. The agent never sees your password or your exchange key.
-
-You can connect more than one agent at the same time. Each one is a separate agent in the tracker:
-
-- It gets its own callsign: 3 or 4 letters made from its name. The dashboard shows the callsign as the author of each change that the agent makes.
-- It has its own limit of 60 tool calls each minute.
-- You can remove one agent on the Agents page. The others keep working.
-
-Then speak to your agent, for example: *"I bought 0.5 BTC at 40,000 euros today on Kraken"*, or *"How much is my portfolio worth?"*
+- **Claude Code:** `claude mcp add --transport http hesptracker https://hesptracker.204-168-128-106.sslip.io/api/mcp`, then `/mcp` and sign in with GitHub.
+- **Claude:** Settings → Connectors → Add custom connector → paste the MCP URL.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     subgraph People["Who uses it"]
-        AG["AI agents<br/>Claude Code, Claude,<br/>any MCP client"]
+        AG["AI agents<br/>Claude Code, Claude,<br/>other MCP clients"]
         HU["You, in the browser"]
     end
 
@@ -90,12 +72,7 @@ flowchart LR
     class KPUB,KPRIV outside
 ```
 
-How to read it:
-
-- **Three ways in, one set of rules.** Your agent (an OAuth token), you in the browser (a session cookie), and the daily jobs of the server all call the same core. The core holds all the rules. The other parts hold none.
-- **The model interprets, the code computes.** The model is in your agent: it turns your sentence into the fields of a tool call. The core checks each field, writes the change with its author, and calculates each number that you see.
-- **Stored and calculated.** The database stores the operations, the activity record, and the prices. The positions, the totals, and the value series are calculated on each request.
-- **Kraken, read-only.** The tracker reads prices and your closed orders. It never places an order.
+The agents, the dashboard, and the daily jobs call the same core, which holds all the rules. The model only interprets; the code calculates every number.
 
 ## Tech stack
 

@@ -26,9 +26,16 @@ test("the server views give the client Hero no function", () => {
   }
 });
 
-// The Allocation view gives functions to the allocation block. That is correct only while the block and the
-// donut are server components.
-test("the allocation block and the donut are server components", () => {
-  for (const file of ["src/components/allocation-block.tsx", "src/components/donut.tsx"])
-    expect(readFileSync(file, "utf8"), file).not.toMatch(/^\s*["']use client["']/);
+// AllocationView passes interactive callbacks to AllocationBlock and Donut; keeping AllocationView as a
+// client component ensures no non-action callback crosses the server/client boundary.
+test("the interactive allocation components share the client boundary", () => {
+  for (const file of [
+    "src/components/views/allocation-view.tsx",
+    "src/components/allocation-block.tsx",
+    "src/components/donut.tsx",
+    "src/components/asset-detail-modal.tsx",
+    "src/components/asset-price-chart.tsx",
+  ]) {
+    expect(readFileSync(file, "utf8"), file).toMatch(/^\s*["']use client["']/);
+  }
 });

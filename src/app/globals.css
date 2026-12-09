@@ -54,6 +54,15 @@
   --color-down-wash: var(--down-wash);
   --color-down-flash: var(--down-flash);
 
+  --color-slice-1: var(--slice-1);
+  --color-slice-2: var(--slice-2);
+  --color-slice-3: var(--slice-3);
+  --color-slice-4: var(--slice-4);
+  --color-slice-5: var(--slice-5);
+  --color-slice-6: var(--slice-6);
+  --color-slice-7: var(--slice-7);
+  --color-slice-8: var(--slice-8);
+
   --font-sans: var(--font-plex-sans), system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --font-display: var(--font-martian), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -90,6 +99,15 @@
   --down: #FF6A5C;
   --down-wash: #2B1818;
   --down-flash: #371D1C;
+
+  --slice-1: #FFB547;
+  --slice-2: #C78A2C;
+  --slice-3: #E8D382;
+  --slice-4: #8F7339;
+  --slice-5: #C2B389;
+  --slice-6: #787162;
+  --slice-7: #9C978B;
+  --slice-8: #4E4C46;
 }
 
 [data-theme="light"] {
@@ -121,6 +139,15 @@
   --down: #AE2E22;
   --down-wash: #EEE3E3;
   --down-flash: #E7D1D0;
+
+  --slice-1: #D98916;
+  --slice-2: #EBB93E;
+  --slice-3: #9E6310;
+  --slice-4: #C9A44E;
+  --slice-5: #7A6332;
+  --slice-6: #A69B7E;
+  --slice-7: #6E6B64;
+  --slice-8: #B8B5AD;
 }
 
 @media (prefers-contrast: more) {
@@ -169,6 +196,10 @@
 @utility type-num-lg {
   font-family: var(--font-mono); font-size: 18px; line-height: 26px; font-weight: 400;
   font-variant-numeric: tabular-nums;
+}
+@utility type-num-xl {
+  font-family: var(--font-mono); font-size: 28px; line-height: 34px; font-weight: 400;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
 }
 @utility type-num-sm { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 400; }
 @utility type-logo {

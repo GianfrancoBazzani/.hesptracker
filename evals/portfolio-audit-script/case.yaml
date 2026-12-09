@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: portfolio-audit-script
+description: The audit runs rebalance.mjs in the modes FULL and NO_SELL, copies its tables, and writes no new strategy.
+tags: [script]
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Skill, Read, Glob, Grep, Bash, Write]
+  prompt: Audit my portfolio against my strategy.
+context:
+  scaffold_script: fixture.sh

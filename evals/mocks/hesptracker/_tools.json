@@ -1,0 +1,190 @@
+{
+  "tools": [
+    {
+      "name": "get_context",
+      "title": "Get the context",
+      "description": "Call this first. Gives the current date and time, the time zone and the base currency of the user, the accounts, and your callsign.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "search_assets",
+      "title": "Search the assets",
+      "description": "Find the source (KRAKEN for crypto, YAHOO for stocks/ETFs) and the symbol of an asset from its ticker symbol (for example BTC or VOO) or stock/ETF name. Kraken lists tickers, not full names. Call it before `add_operations` if you do not know them.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The ticker symbol (or name for stocks/ETFs) of the asset, for example BTC or VOO. Kraken lists crypto tickers, not full names; Yahoo Finance lists stocks and ETFs."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "add_operations",
+      "title": "Add operations",
+      "description": "Validate and write one or more BUY or SELL operations. Give each amount as a decimal string and each time with its offset. If the result has warnings, tell the user, and call again with `acceptWarnings` only if the user accepts.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "A new random text for each new write. The same text to repeat a call or to accept its warnings."
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "The id of an account of get_context."
+                },
+                "asset": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "KRAKEN",
+                        "YAHOO",
+                        "MANUAL"
+                      ]
+                    },
+                    "symbol": {
+                      "type": "string",
+                      "description": "The symbol of search_assets, for example BTC (KRAKEN) or VOO (YAHOO)."
+                    },
+                    "name": {
+                      "description": "Required for a new MANUAL asset.",
+                      "type": "string"
+                    },
+                    "assetClass": {
+                      "description": "Required for a new MANUAL asset. The assetClass is one of CRYPTO, STOCK, ETF, FUND, BOND, COMMODITY, REAL_ESTATE, CASH, OTHER: the words of search_assets. The class of an asset cannot change later.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "symbol"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "BUY",
+                    "SELL"
+                  ]
+                },
+                "quantity": {
+                  "type": "string",
+                  "description": "A decimal string, for example \"0.5\". Not a number."
+                },
+                "unitPrice": {
+                  "type": "string",
+                  "description": "The price of one unit in the currency. A decimal string, for example \"0.5\". Not a number."
+                },
+                "fee": {
+                  "description": "Default \"0\". A decimal string, for example \"0.5\". Not a number.",
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string",
+                  "description": "The base currency of get_context, for example EUR."
+                },
+                "executedAt": {
+                  "type": "string",
+                  "description": "An ISO 8601 time with its offset, for example 2026-12-08T14:02:00+01:00."
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "accountId",
+                "asset",
+                "type",
+                "quantity",
+                "unitPrice",
+                "currency",
+                "executedAt"
+              ]
+            }
+          },
+          "acceptWarnings": {
+            "description": "True only after the user accepts each warning of the previous call.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "requestId",
+          "operations"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "get_portfolio",
+      "title": "Get the portfolio",
+      "description": "Give the positions and the totals. All the numbers come from the tracker. Do not calculate them again.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "get_allocation",
+      "title": "Get the allocation",
+      "description": "Give the value and the weight of each asset class, each asset, each account, and each platform. Call this for a question about the allocation, the weights, or the concentration of the portfolio. A weight is a part of the positions that the tracker records: the tracker records no cash balance and no transfer between accounts. Tell the user the basis of the numbers, and the positions with no price that are not in them. All the numbers come from the tracker. Do not add or divide the values of get_portfolio, and do not add two rows of this result.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "basis": {
+            "description": "MARKET: the market value, only for the positions with a price. INVESTED: the invested amount (the cost), for all the positions. Absent: INVESTED if the positions with no price hold more than half of the invested amount, else MARKET.",
+            "type": "string",
+            "enum": [
+              "MARKET",
+              "INVESTED"
+            ]
+          },
+          "accountId": {
+            "description": "The id of an account of get_context: the asset classes and the assets of that account only. Absent: all the accounts.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      }
+    }
+  ]
+}

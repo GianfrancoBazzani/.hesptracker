@@ -47,3 +47,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .superpowers/
+
+# results of claude plugin eval (they can hold model output and recordings)
+/evals/results/

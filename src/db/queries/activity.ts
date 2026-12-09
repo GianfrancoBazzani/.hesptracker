@@ -83,3 +83,27 @@ export async function setActivityReviewedAt(db: Db, userId: string, activityId: 
     .set({ reviewedAt: at })
     .where(and(eq(activity.userId, userId), eq(activity.id, activityId), isNull(activity.reviewedAt)));
 }
+
+// The id of the item of the user that the agent wrote with this request id, or null.
+export async function findActivityIdByRequest(
+  db: Db,
+  userId: string,
+  agentId: string,
+  requestId: string,
+): Promise<string | null> {
+  const rows = await db
+    .select({ id: activity.id })
+    .from(activity)
+    .where(and(eq(activity.userId, userId), eq(activity.agentId, agentId), eq(activity.requestId, requestId)))
+    .limit(1);
+  return rows[0]?.id ?? null;
+}
+
+// True if the error is the unique conflict of (agent id, request id): a different call of the same
+// agent wrote the item first. Drizzle wraps the error of the driver ("Failed query: …"), thus the
+// check reads the message of the error and of each cause.
+export function isRequestIdConflict(error: unknown): boolean {
+  for (let e = error; e instanceof Error; e = e.cause)
+    if (e.message.includes("UNIQUE constraint failed: activity.agent_id, activity.request_id")) return true;
+  return false;
+}

@@ -1,4 +1,5 @@
-// The public names of the core (plan 1, "Contract for parts 2 and 3"). The other layers import from here.
+// The public names of the core (plan 1, "Contract for parts 2 and 3"), for the pages, the MCP layer, and
+// plans 2 and 3. Another layer can also import a submodule of the core directly.
 export type { Actor, AgentActor } from "./actor";
 export type { Amount } from "./decimal";
 export type { Deps, Logger, LogFields } from "./deps";
@@ -31,3 +32,16 @@ export {
   updateAgent,
   type AgentView,
 } from "./agents";
+export {
+  addOperations,
+  type AddOperationsResult,
+  type Issue,
+  type OperationInput,
+} from "./operations/write";
+export { listOperations, type OperationFilter } from "./operations/read";
+export { restoreOperation, voidOperation } from "./operations/void";
+export { undoActivity } from "./operations/undo";
+export { refreshPrices } from "./prices";
+export { getPortfolio, getPosition, type Portfolio, type PositionView } from "./portfolio";
+export { computeValueSeries, getValueSeries, type Period, type ValueSeries } from "./series";
+export { getContext, type Context } from "./context";

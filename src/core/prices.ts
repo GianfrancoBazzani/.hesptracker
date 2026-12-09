@@ -1,10 +1,111 @@
-// The stored prices: it fills the prices that a write needs from the price provider (spec 8.3).
+// The stored prices (spec 8.3): the update of the price job and of a read, and the prices that a
+// write needs, from the price provider.
 import { getAssetById } from "@/db/queries/asset";
-import { getPriceRow, hasPriceOnOrBefore, upsertPrices } from "@/db/queries/price";
+import {
+  listKrakenOperationsOfAllUsers,
+  listKrakenOperationsOfUser,
+  type KrakenOperationRow,
+} from "@/db/queries/operation";
+import { getLastCompletePriceDay, getPriceRow, hasPriceOnOrBefore, upsertPrices } from "@/db/queries/price";
+import { D } from "./decimal";
 import type { Deps, LogFields } from "./deps";
 import { CoreError } from "./errors";
 import { PRICE_MAX_AGE_MS } from "./limits";
-import { utcDay } from "./time";
+import { computePositions } from "./positions";
+import { dayAfter, dayBefore, utcDay } from "./time";
+
+// One asset of the provider that a user holds, in the base currency of that user. firstDay is the
+// UTC day of the first operation of the asset of its holders in that currency.
+type PricePair = { assetId: string; symbol: string; currency: string; firstDay: string };
+
+// The price update (spec 8.3): the job calls it for all the users, and a read for its user. For each
+// KRAKEN asset with an open position (a quantity above 0), in the base currency of each holder:
+// - It gets the daily prices from the day after the last complete stored day, or, with no complete
+//   day, from the day before the first operation of the asset. It writes each past UTC day.
+// - It writes the current price in the row of the current UTC day.
+// A failure for one asset adds 1 to `failed`, goes to the log, and does not stop the others.
+export async function refreshPrices(deps: Deps, scope: { userId?: string }): Promise<{ updated: number; failed: number }> {
+  const rows =
+    scope.userId === undefined
+      ? await listKrakenOperationsOfAllUsers(deps.db)
+      : await listKrakenOperationsOfUser(deps.db, scope.userId);
+  let updated = 0;
+  let failed = 0;
+  for (const pair of openPairs(rows)) {
+    try {
+      await refreshPair(deps, pair);
+      updated += 1;
+    } catch (error) {
+      failed += 1;
+      deps.log.error("The price update of an asset failed; its stored prices stay as they are.", {
+        source: deps.prices.source,
+        assetId: pair.assetId,
+        symbol: pair.symbol,
+        currency: pair.currency,
+        error,
+      });
+    }
+  }
+  return { updated, failed };
+}
+
+// The pairs of the open positions, by symbol, then currency, then asset id. A user with no base
+// currency has no pair.
+function openPairs(rows: KrakenOperationRow[]): PricePair[] {
+  const byUser = new Map<string, KrakenOperationRow[]>();
+  for (const row of rows) {
+    const ofUser = byUser.get(row.userId);
+    if (ofUser) ofUser.push(row);
+    else byUser.set(row.userId, [row]);
+  }
+
+  const pairs = new Map<string, PricePair>();
+  for (const operations of byUser.values()) {
+    const currency = operations[0].baseCurrency;
+    if (currency === null) continue;
+    for (const position of computePositions(operations)) {
+      if (!D(position.quantity).gt(0)) continue;
+      const ofAsset = operations.filter((o) => o.assetId === position.assetId);
+      const firstDay = ofAsset.map((o) => utcDay(o.executedAt)).reduce((a, b) => (b < a ? b : a));
+      const key = `${position.assetId}|${currency}`;
+      const known = pairs.get(key);
+      if (known === undefined) pairs.set(key, { assetId: position.assetId, symbol: ofAsset[0].symbol, currency, firstDay });
+      else if (firstDay < known.firstDay) known.firstDay = firstDay;
+    }
+  }
+  return [...pairs.values()].sort(
+    (a, b) => compareText(a.symbol, b.symbol) || compareText(a.currency, b.currency) || compareText(a.assetId, b.assetId),
+  );
+}
+
+// Updates one pair. Each failure throws: the caller counts it.
+async function refreshPair(deps: Deps, pair: PricePair): Promise<void> {
+  const { assetId, symbol, currency } = pair;
+  const now = deps.now();
+  const today = utcDay(now.toISOString());
+  const lastComplete = await getLastCompletePriceDay(deps.db, assetId, currency, today);
+  const fromDay = lastComplete === null ? dayBefore(pair.firstDay) : dayAfter(lastComplete);
+
+  if (fromDay < today) {
+    const closes = await deps.prices.getDailyPrices(symbol, currency, fromDay);
+    const fetchedAt = now.toISOString();
+    await upsertPrices(
+      deps.db,
+      closes
+        .filter((c) => c.date >= fromDay && c.date < today)
+        .map((c) => ({ assetId, currency, date: c.date, close: c.close, fetchedAt })),
+    );
+  }
+
+  const current = await deps.prices.getCurrentPrice(symbol, currency);
+  if (current === null)
+    throw new CoreError("UNKNOWN_SYMBOL", `The price provider does not know ${symbol} in ${currency}; its price stays as it is.`);
+  await upsertPrices(deps.db, [{ assetId, currency, date: today, close: current.price, fetchedAt: current.at }]);
+}
+
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
 
 // Gets the prices that a write needs (spec 6.7) before its checks:
 // - If no price of the asset in the currency is stored on or before fromDay, it gets the daily

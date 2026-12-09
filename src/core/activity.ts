@@ -6,16 +6,16 @@ import {
   listActivityRows,
   setActivityReviewedAt,
   type ActivityActorColumn,
-  type ActivityPosition,
   type ActivityRow,
 } from "@/db/queries/activity";
+import { listOperationRowsOfItem, type OperationRow } from "@/db/queries/operation";
 import { listToolCallsOfActivity } from "@/db/queries/tool-call";
 import { requireHuman, type Actor } from "./actor";
 import type { Amount } from "./decimal";
 import type { Deps } from "./deps";
 import { CoreError } from "./errors";
-import { PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX } from "./limits";
-import type { OperationView } from "./operations/read";
+import { toOperationView, type OperationView } from "./operations/read";
+import { decodeCursor, encodeCursor, pageLimit } from "./page";
 
 // The record of each change (spec 7.5). An item is not deleted and not changed, but for its review
 // time: this module exports no function that deletes an item or changes a different field.
@@ -117,10 +117,9 @@ export async function listActivity(
   actor: Actor,
   opts: { filter?: ActivityFilter; limit?: number; cursor?: string },
 ): Promise<{ items: ActivityView[]; nextCursor: string | null }> {
-  const limit = opts.limit ?? PAGE_SIZE_DEFAULT;
-  if (!Number.isInteger(limit) || limit < 1 || limit > PAGE_SIZE_MAX)
-    throw new CoreError("INVALID_FIELD", `The limit must be a whole number from 1 to ${PAGE_SIZE_MAX}.`);
-  const after = opts.cursor === undefined ? null : decodeCursor(opts.cursor);
+  const limit = pageLimit(opts.limit);
+  const position = opts.cursor === undefined ? null : decodeCursor(opts.cursor);
+  const after = position === null ? null : { createdAt: position.time, rowid: position.rowid };
   // One row more than the page tells whether a next page exists.
   const rows = await listActivityRows(deps.db, actor.userId, {
     actors: FILTER_ACTORS[opts.filter ?? "ALL"],
@@ -131,19 +130,24 @@ export async function listActivity(
   const last = page[page.length - 1];
   return {
     items: page.map(toView),
-    nextCursor: rows.length > limit ? encodeCursor({ createdAt: last.createdAt, rowid: last.rowid }) : null,
+    nextCursor: rows.length > limit ? encodeCursor({ time: last.createdAt, rowid: last.rowid }) : null,
   };
 }
 
-// One item of the user, with its trace. An item of a different user gives NOT_FOUND.
+// One item of the user, with its operations in their current state and its trace. An item of a
+// different user gives NOT_FOUND. The operations are those that the data of the item names
+// (activated, voided, adoptedIds) and those whose activity id is the item, as a SYNC_RUN item has
+// no list of its written operations. canUndo is true if the undo of the item changes a minimum of
+// one operation now.
 export async function getActivityItem(deps: Deps, actor: Actor, activityId: string): Promise<ActivityDetail> {
-  const row = await findItem(deps, actor, activityId);
+  const view = await findActivity(deps.db, actor.userId, activityId);
+  const operations = await listItemOperations(deps.db, actor.userId, view);
+  const pending = pendingUndo(view, operations);
   const calls = await listToolCallsOfActivity(deps.db, actor.userId, activityId);
   return {
-    ...toView(row),
-    // Placeholders: Task 10 fills `operations` and Task 11 computes `canUndo` (ruling R7).
-    canUndo: false,
-    operations: [],
+    ...view,
+    canUndo: pending !== null && pending.toVoid.length + pending.toRestore.length > 0,
+    operations: operations.map(toOperationView),
     toolCalls: calls.map((call) => ({
       toolName: call.toolName,
       args: JSON.parse(call.arguments) as unknown,
@@ -157,14 +161,55 @@ export async function getActivityItem(deps: Deps, actor: Actor, activityId: stri
 // The human opened the item. Only the first open sets the review time. Only the human reviews.
 export async function markActivityReviewed(deps: Deps, actor: Actor, activityId: string): Promise<void> {
   requireHuman(actor);
-  await findItem(deps, actor, activityId);
+  await findActivity(deps.db, actor.userId, activityId);
   await setActivityReviewedAt(deps.db, actor.userId, activityId, deps.now().toISOString());
 }
 
-async function findItem(deps: Deps, actor: Actor, activityId: string): Promise<ActivityRow> {
-  const row = await getActivityRow(deps.db, actor.userId, activityId);
+// The item of the user, read through `db` (the Db or a transaction). An item of a different user
+// gives NOT_FOUND.
+export async function findActivity(db: Db, userId: string, activityId: string): Promise<ActivityView> {
+  const row = await getActivityRow(db, userId, activityId);
   if (!row) throw new CoreError("NOT_FOUND", "No activity item has this id. List the activity to get the ids.");
-  return row;
+  return toView(row);
+}
+
+// The operations of the user that the item names, in their current state and in the sequence of
+// their creation: the ids of its data, and the operations whose activity id is the item.
+export function listItemOperations(db: Db, userId: string, item: ActivityView): Promise<OperationRow[]> {
+  return listOperationRowsOfItem(db, userId, { activityId: item.id, operationIds: namedOperationIds(item.data) });
+}
+
+// The types of item that have an undo (spec 7.3). The items of an account, an agent, a connection,
+// and a sync run have none.
+const UNDOABLE_TYPES: ReadonlySet<ActivityType> = new Set([
+  "OPERATIONS_ADDED",
+  "OPERATION_VOIDED",
+  "OPERATION_RESTORED",
+  "UNDO",
+]);
+
+type UndoablePayload = Extract<ActivityPayload, { data: OperationChange }>;
+
+function hasUndo(item: ActivityPayload): item is UndoablePayload {
+  return UNDOABLE_TYPES.has(item.type);
+}
+
+// What the undo of the item changes now, from the current state of its operations: it voids the
+// operations that the item made active and that are active now, and restores the operations that
+// the item voided and that are void now. Null if the type has no undo. The undo and canUndo both use
+// this function, thus they always agree. It is here, not in operations/undo.ts, to avoid an import
+// cycle: undo.ts imports activity.ts, and getActivityItem (canUndo) needs this function.
+export function pendingUndo<T extends { id: string; voidedAt: string | null }>(
+  item: ActivityPayload,
+  operations: T[],
+): { toVoid: T[]; toRestore: T[] } | null {
+  if (!hasUndo(item)) return null;
+  const activated = new Set(item.data.activated);
+  const voided = new Set(item.data.voided);
+  return {
+    toVoid: operations.filter((operation) => activated.has(operation.id) && operation.voidedAt === null),
+    toRestore: operations.filter((operation) => voided.has(operation.id) && operation.voidedAt !== null),
+  };
 }
 
 function toView(row: ActivityRow): ActivityView {
@@ -180,19 +225,11 @@ function toView(row: ActivityRow): ActivityView {
   };
 }
 
-// The cursor is opaque to the caller: the time and the rowid of the last item of the page.
-function encodeCursor(position: ActivityPosition): string {
-  return Buffer.from(JSON.stringify([position.createdAt, position.rowid])).toString("base64url");
-}
-
-function decodeCursor(cursor: string): ActivityPosition {
-  let value: unknown;
-  try {
-    value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
-  } catch {
-    value = null;
-  }
-  if (Array.isArray(value) && value.length === 2 && typeof value[0] === "string" && Number.isSafeInteger(value[1]))
-    return { createdAt: value[0], rowid: value[1] };
-  throw new CoreError("INVALID_FIELD", "The cursor is not valid. Give the nextCursor of the previous page, or no cursor.");
+// The ids of the operations that the data of an item names.
+function namedOperationIds(data: ActivityPayload["data"]): string[] {
+  const fields = data as Record<string, unknown>;
+  return ["activated", "voided", "adoptedIds"].flatMap((key) => {
+    const value = fields[key];
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
+  });
 }

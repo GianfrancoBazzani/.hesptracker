@@ -1,5 +1,6 @@
 import { inTransaction, type Db } from "@/db/client";
-import { getSettingsRow, hasOperation, setTimeZoneIfNull, upsertSettings, type SettingsPatch } from "@/db/queries/settings";
+import { hasOperation } from "@/db/queries/operation";
+import { getSettingsRow, setTimeZoneIfNull, upsertSettings, type SettingsPatch } from "@/db/queries/settings";
 import { requireHuman, type Actor } from "./actor";
 import type { Deps } from "./deps";
 import { CoreError } from "./errors";

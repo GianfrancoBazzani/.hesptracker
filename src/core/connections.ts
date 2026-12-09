@@ -21,7 +21,7 @@ import type { Deps } from "./deps";
 import { CoreError } from "./errors";
 import { encryptSecret, keyVersionOf, scrub, type Bind } from "./secrets";
 import type { SyncDeps } from "./sync-deps";
-import { BASE_CURRENCY_SAMPLE, SYNC_LOCK_MS } from "./sync-limits";
+import { BASE_CURRENCY_SAMPLE, SYNC_LOCK_MS, isFiatCurrency } from "./sync-limits";
 
 // A connection as a result gives it. It has no key field.
 export type ConnectionView = {
@@ -127,13 +127,14 @@ export async function listConnections(deps: Deps, actor: Actor): Promise<Connect
   return (await listConnectionRows(deps.db, actor.userId)).map((row) => toView(row, now));
 }
 
-// The base currency of a new user (spec, section 6.4): the quote currency that occurs most frequently.
-// With an equal count, the quote of the most recent order. With no order, null.
+// The base currency of a new user (spec, section 6.4): the fiat quote currency that occurs most
+// frequently. With an equal count, the quote of the most recent order. With no order with a fiat
+// quote, null: the user sets the base currency in the settings.
 // An order on a pair that the connector does not know has no quote, and does not count.
 export function detectBaseCurrency(orders: ClosedOrder[]): string | null {
   const byQuote = new Map<string, { count: number; latest: string }>();
   for (const o of orders) {
-    if (!o.quote) continue;
+    if (!o.quote || !isFiatCurrency(o.quote)) continue;
     const seen = byQuote.get(o.quote);
     byQuote.set(o.quote, {
       count: (seen?.count ?? 0) + 1,

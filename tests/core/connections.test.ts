@@ -23,8 +23,13 @@ import { k, makeConnection, makeSyncTestDeps, type SyncTestDeps } from "../sync-
 describe("detection of the base currency", () => {
   it("gives the most frequent quote currency; with an equal count, the quote of the most recent order", () => {
     expect(detectBaseCurrency([k("a", "BTC", "EUR", "BUY", "1"), k("b", "BTC", "USD", "BUY", "1"), k("c", "ETH", "EUR", "BUY", "1")])).toBe("EUR");
-    expect(detectBaseCurrency([k("a", "BTC", "EUR", "BUY", "1", "2026-12-01T00:00:00Z"), k("b", "BTC", "USDT", "BUY", "1", "2026-12-02T00:00:00Z")])).toBe("USDT");
-    expect(detectBaseCurrency([k("b", "BTC", "USDT", "BUY", "1", "2026-12-02T00:00:00Z"), k("a", "BTC", "EUR", "BUY", "1", "2026-12-01T00:00:00Z")])).toBe("USDT"); // not the sequence of the list
+    expect(detectBaseCurrency([k("a", "BTC", "EUR", "BUY", "1", "2026-12-01T00:00:00Z"), k("b", "BTC", "USD", "BUY", "1", "2026-12-02T00:00:00Z")])).toBe("USD");
+    expect(detectBaseCurrency([k("b", "BTC", "USD", "BUY", "1", "2026-12-02T00:00:00Z"), k("a", "BTC", "EUR", "BUY", "1", "2026-12-01T00:00:00Z")])).toBe("USD"); // not the sequence of the list
+    // Only a fiat quote counts: the base currency locks after the first operation, and a portfolio value
+    // in BTC or USDT is not what the user wants. One EUR order against three orders with a crypto quote: EUR.
+    const crypto = [k("c1", "ETH", "BTC", "BUY", "1"), k("c2", "ETH", "BTC", "SELL", "1"), k("c3", "BTC", "USDT", "BUY", "1")];
+    expect(detectBaseCurrency([k("a", "BTC", "EUR", "BUY", "1", "2026-11-01T00:00:00Z"), ...crypto])).toBe("EUR");
+    expect(detectBaseCurrency(crypto)).toBeNull(); // no fiat quote: the user sets the base currency in the settings
     expect(detectBaseCurrency([])).toBeNull();
     // an order on a pair that the connector does not know has no quote: it does not count
     const unknown = { ...k("u", "XBTGBP", "", "BUY", "1"), unsupported: "unknown pair" };

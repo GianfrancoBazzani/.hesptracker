@@ -158,7 +158,7 @@ The sync reads the closed orders of your Kraken account with a read-only API key
 
 1. In Kraken, create a new API key. Give it only the permission to query closed orders and trades. Do not give it a permission to trade (create, modify, or cancel orders), to deposit, or to withdraw.
 2. Kraken shows the API key and its private key. In the Settings page of the tracker, in the Exchanges block, paste the API key in `API key` and the private key in `API secret`. If you have more than one Kraken account in the tracker, choose the account of the key; if you have none, the tracker creates one. Then select `Connect`.
-3. The tracker checks the key with Kraken. If Kraken does not accept it, the tracker stores nothing. If you have no base currency, the tracker sets it from the currency of your recent orders.
+3. The tracker checks the key with Kraken. If Kraken does not accept it, the tracker stores nothing. If you have no base currency, the tracker sets it from the quote currency that occurs most frequently in your recent orders. Only a fiat currency counts (EUR, USD, GBP, CHF, CAD, AUD, JPY): a crypto quote such as BTC or USDT does not become your base currency. If no order has a fiat quote, set the base currency in the Preferences block, then remove the connection and connect again, so that the sync reads your orders from the start.
 
 The key goes in through the Settings page only: no tool of the agent gets or gives a key, thus never paste it in a conversation. The tracker encrypts the key and its private key (AES-256-GCM, with the current key of `ENCRYPTION_KEYS`) before the write. No page, tool result, activity item, or log line shows them. To change the key, remove the connection and connect again.
 

@@ -240,6 +240,7 @@ Rules for all the tables:
 
 - **[Decided]** The tracker detects the base currency. The user does not need to set it first.
   - When the user connects Kraken, the core reads the most recent closed orders. The quote currency that occurs most frequently becomes the base currency.
+  - **[Decided]** Only a fiat quote currency counts: EUR, USD, GBP, CHF, CAD, AUD, or JPY. A crypto quote, for example BTC or USDT, does not become the base currency from the orders of an exchange. If no order has a fiat quote, the base currency stays empty, and the user sets it in the settings. A sync with an empty base currency writes only the orders with a fiat quote: the first one sets the base currency.
   - If the user records an operation before that, the currency of the first written operation becomes the base currency.
 - The settings page shows the base currency. The user can change it only while they have no operations.
 - An operation is valid only if its currency is the base currency.

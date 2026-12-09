@@ -26,7 +26,7 @@ The server makes no model call. The model is in your own agent.
 | Technology | Where it is used |
 | --- | --- |
 | [TypeScript](https://www.typescriptlang.org) | All the code: the core, the MCP server, the dashboard, the sync, and the tests. |
-| [Next.js](https://nextjs.org) 16 (App Router) and [React](https://react.dev) 19 | The one application (`src/app/`): the pages of the dashboard, the Sign-in and Consent pages, and the routes of the auth, of MCP, and of the jobs. |
+| [Next.js](https://nextjs.org) 16 (App Router) and [React](https://react.dev) 19 | The one application (`src/app/`): the pages of the dashboard, the Sign-in and Consent pages, and the routes of the auth and of MCP. |
 | [Tailwind CSS](https://tailwindcss.com) 4 | The styles of the dashboard (`src/app/globals.css`, `src/components/`), with the tokens of `STYLE.md`. |
 | [Better Auth](https://www.better-auth.com), with GitHub as the auth provider | The sign-in of the human (`src/lib/auth.ts`). You sign in with your GitHub account, and only a GitHub login of `GITHUB_ALLOWLIST` can register. |
 | The MCP plugin of Better Auth (`@better-auth/mcp`) | The OAuth server for the agents: the Consent page and the access token of the MCP route. Thus an agent never sees your password or your session. |
@@ -37,8 +37,7 @@ The server makes no model call. The model is in your own agent.
 | [CCXT](https://github.com/ccxt/ccxt) | The connection to Kraken: the public prices (`src/providers/`), and your closed orders with a read-only key (`src/connectors/`). |
 | [decimal.js](https://github.com/MikeMcl/decimal.js) | The exact arithmetic of the amounts in the core (`src/core/decimal.ts`). |
 | [Vitest](https://vitest.dev) and GitHub Actions | The tests (`tests/`), and the checks of each pull request (`.github/workflows/ci.yml`). |
-| [Vercel](https://vercel.com) | The deploy, and the scheduler of the daily jobs (`vercel.json`). |
-| [Docker](https://www.docker.com) | The run of the application in one container (`Dockerfile`). |
+| [Docker](https://www.docker.com) | The deploy: one container runs the application and its scheduler of the daily jobs (`Dockerfile`). |
 
 ## Reference apps
 

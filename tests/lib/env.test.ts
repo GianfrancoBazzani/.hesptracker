@@ -12,7 +12,6 @@ const ok = {
   BETTER_AUTH_URL: "http://localhost:3000",
   DATABASE_URL: "file:local.db",
   ENCRYPTION_KEYS: "1:" + k1,
-  CRON_SECRET: "d".repeat(16),
 };
 
 const REQUIRED = [
@@ -22,7 +21,6 @@ const REQUIRED = [
   "BETTER_AUTH_URL",
   "DATABASE_URL",
   "ENCRYPTION_KEYS",
-  "CRON_SECRET",
 ];
 
 function messageOf(run: () => unknown): string {
@@ -43,7 +41,7 @@ describe("parseEnv", () => {
   });
 
   it("names an absent or invalid variable", () => {
-    expect(() => parseEnv({ ...ok, CRON_SECRET: undefined })).toThrow(/CRON_SECRET/); // the message names the variable
+    expect(() => parseEnv({ ...ok, DATABASE_URL: undefined })).toThrow(/DATABASE_URL/); // the message names the variable
     expect(() => parseEnv({ ...ok, ENCRYPTION_KEYS: "1:short" })).toThrow(/ENCRYPTION_KEYS/);
     expect(() => parseEnv({ ...ok, ENCRYPTION_KEYS: `1:${k1},1:${k2}` })).toThrow(/ENCRYPTION_KEYS/); // a version twice
     expect(() => parseEnv({ ...ok, BETTER_AUTH_URL: "localhost:3000" })).toThrow(/BETTER_AUTH_URL/); // no scheme
@@ -65,13 +63,12 @@ describe("parseEnv", () => {
         ...ok,
         BETTER_AUTH_SECRET: "a-secret-that-is-too-short",
         ENCRYPTION_KEYS: "1:not-a-key-of-32-bytes",
-        CRON_SECRET: "short-cron",
         DATABASE_URL: undefined,
       }),
     );
-    for (const name of ["BETTER_AUTH_SECRET", "ENCRYPTION_KEYS", "CRON_SECRET", "DATABASE_URL"]) {
+    for (const name of ["BETTER_AUTH_SECRET", "ENCRYPTION_KEYS", "DATABASE_URL"]) {
       expect(message).toContain(name);
     }
-    expect(message).not.toMatch(/a-secret-that-is-too-short|not-a-key-of-32-bytes|short-cron/);
+    expect(message).not.toMatch(/a-secret-that-is-too-short|not-a-key-of-32-bytes/);
   });
 });

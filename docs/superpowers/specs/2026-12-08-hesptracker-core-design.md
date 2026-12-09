@@ -80,7 +80,7 @@ The product fails, even if it operates, if one of these occurs:
 
 | Option | Description | Trade-off |
 |---|---|---|
-| **A. One application (selected)** | One Next.js application holds the MCP route, the dashboard, the auth routes, and the job routes. Each is a thin layer on the core. | One deploy and one domain. The login cookie and the MCP token come from the same server. But a scheduled job has a time limit for each run, thus the sync must work in small pages. |
+| **A. One application (selected)** | One Next.js application holds the MCP route, the dashboard, the auth routes, and the scheduler of the daily jobs. Each is a thin layer on the core. | One deploy and one domain. The login cookie and the MCP token come from the same server. The sync works in small pages, thus a run is short and a run that stops can continue later. |
 | B. Three services | A monorepo with the core as a package, and three applications: an MCP and auth server, a dashboard, and a worker process. | The worker has no time limit. But there are three deploys, the login across two domains is more complex, and the setup is larger. |
 | C. Edge platform with SQLite | One server on an edge runtime. | Removed. It is not sure that CCXT operates on an edge runtime. |
 
@@ -115,12 +115,11 @@ The owner selected option A. The reason: the user gave access to the agent in th
 ```
  AI agent ──── MCP on HTTP ────┐
  Browser ───── pages ──────────┤
- Scheduler ─── job routes ─────┤
                                ▼
 ┌───────────────────── Next.js application ─────────────────────┐
 │                                                               │
-│  MCP layer     Dashboard     Auth routes      Job routes      │
-│  /api/mcp      pages         /api/auth/*      /api/jobs/*     │
+│  MCP layer     Dashboard     Auth routes      Scheduler       │
+│  /api/mcp      pages         /api/auth/*      (in the server) │
 │      │             │         (Better Auth)        │           │
 │      └─────────────┴──────────────┬───────────────┘           │
 │                                   ▼                           │
@@ -144,7 +143,7 @@ The owner selected option A. The reason: the user gave access to the agent in th
 | **MCP layer** | Declare the tools with their input schemas. Get the user and the agent from the token. Call one core function for each tool. Record the tool call. Format the result. | Hold rules or query the database directly. |
 | **Dashboard** | Show the portfolio, the activity, and the agents. Let the human undo and set up. | Enter an operation. Hold rules. |
 | **Auth** | Better Auth with the GitHub provider and the MCP plugin. It gives a session cookie to the browser and an OAuth token to the agent. | — |
-| **Job routes** | Start the sync and the price update on a schedule. A secret protects them. | Hold rules. They call the core. |
+| **Scheduler** | Starts the sync and the price update each day, in the server process (`src/instrumentation.ts`, `src/lib/scheduler.ts`). | Hold rules. It calls the core. |
 | **Price provider** | An interface with three functions: search an asset, get the current price, get the daily prices. First implementation: Kraken public market data. | — |
 | **Exchange connector** | An interface with two functions: make sure that the credentials are correct and give the most recent closed orders, and get the closed orders after a cursor. First implementation: Kraken. | Write to the database. It gives orders to the core, and the core writes. |
 
@@ -406,7 +405,7 @@ The provenance mark is the check of the human. The agent writes without a stop, 
   - **[Decided]** It skips a margin order (an order with leverage), with the reason `margin order`. The tracker has no model for a margin position: as a spot trade, such an order gives a wrong quantity and a wrong result.
   - It adds one activity item for each run, and no item for each write (see 8.1).
 - **Idempotent.** A second sync of the same orders writes nothing, because the pair (account id, external id) is unique.
-- **Resumable.** The cursor makes each run short. This is the answer to the time limit of a scheduled job.
+- **Resumable.** The cursor makes each run short.
 - **Adoption of an operation from an agent. [Proposal]** A user can record a Kraken order by conversation before the sync gets it. If the sync finds an operation from an agent with the same account, asset, type, quantity, and day, it does not insert a new one. It sets the external id on that operation and takes the values of the exchange. The day is the day of the time zone of the user, as for the duplicate check (see 6.5).
 - **Calls to Kraken.** Each call has a timeout. The connector uses the rate limit option of CCXT. A call that fails for a temporary reason is tried again a small number of times.
 - **Errors. [Decided]** An order that fails the validation is skipped. The item of the run gives the count of the skipped orders and the reason for each. Only an error of the connector or of the database stops the run. A page that says that more orders remain, but does not move the cursor, is an error of the connector: the run cannot get the later orders. Such an error keeps the old cursor and stores the message in the connection. The run still adds its activity item, with the status `Failed`. The operations that the run wrote before the error get the id of that item. An error of the price provider for a new asset also stops the run, because a skip moves the cursor and loses the order. The owner approved this rule on 2026-12-08.
@@ -418,7 +417,7 @@ The provenance mark is the check of the human. The agent writes without a stop, 
 - A scheduled job gets the current price of each asset with the source `KRAKEN` that has an open position for a minimum of one user.
 - The job stores the price and the time in the `price` table.
 - **[Decided]** The price update also gets the daily prices of the provider for each day after the last complete stored day. Thus a past day holds the close of the provider.
-- **[Proposal]** A read of the portfolio also updates the prices of that user if the stored prices are older than a limit. The frequency of the scheduler depends on the plan of the host, and a crypto price changes quickly. The update uses the same core function as the job. The update of a read has a time limit, thus it skips an asset whose stored price is not older than the limit.
+- **[Proposal]** A read of the portfolio also updates the prices of that user if the stored prices are older than a limit. The scheduler runs one time each day, and a crypto price changes quickly. The update uses the same core function as the job. The update of a read has a time limit, thus it skips an asset whose stored price is not older than the limit.
 - The calls of the price provider follow the same rules as the calls of the connector: a timeout, the rate limit, and a small number of new tries.
 - A price that is older than the limit after the update is stale. The result gives the time of each price, so that the dashboard can show a stale value as `STYLE.md` section 5.5 says.
 - If a price is absent, the position shows its quantity and cost, and no market value. The totals say that they are incomplete.
@@ -500,7 +499,6 @@ These patterns of `STYLE.md` need functions that are not in the first version:
 | Rate limits | A limit for each user and agent on the MCP route. A limit on the auth routes. The builder uses the rate limit of Better Auth where it is available. |
 | Size limits | A maximum of operations in one write, a maximum length for a note, and a maximum page size. |
 | Text from a model | Shown as plain text. |
-| Job routes | They need a secret in a header. Without it they give a 401 status. |
 | Public routes | Only the sign-in page, the auth routes, and the OAuth metadata routes. |
 | Secrets | In environment variables of the host: GitHub client id and secret, Better Auth secret, database URL and token, encryption key, job secret, allowlist. The database token is not necessary for a local file. An empty allowlist lets no user register. None is in the repository. The application validates them at the start and stops with a clear message if one is absent. A `.env.example` file lists them. |
 | Logs | Each log line has a request id. A log holds no secret, no token, and no exchange key. |
@@ -516,16 +514,16 @@ These patterns of `STYLE.md` need functions that are not in the first version:
 | Styles | Tailwind CSS 4 with the tokens of `STYLE.md`. No icon set and no styled component library. | Decided (`STYLE.md`) |
 | Authentication | Better Auth, GitHub provider, `@better-auth/mcp` plugin | Decided |
 | MCP | Official TypeScript SDK, HTTP transport | Proposal |
-| Database | SQLite through libSQL. A local file in development. A hosted Turso database in the deploy. | Decided: SQLite, permanently. Proposal: libSQL and Turso. |
+| Database | SQLite through libSQL. A local file in development. A local file in development and in the Docker container. A hosted Turso database is possible. | Decided: SQLite, permanently. Proposal: libSQL and Turso. |
 | Database access | Drizzle, with its migrations | Decided |
 | Validation | Zod, for the tool inputs, the forms, and the environment variables | Proposal |
 | Exchange and prices | CCXT, for the Kraken private API and the Kraken public market data | Proposal |
 | Decimal arithmetic | A decimal library | Proposal |
 | Tests | Vitest. No browser test and no property test library (see 12). | Decided |
 | CI | GitHub Actions | Proposal |
-| Deploy | Vercel, with its scheduler for the job routes. A Docker image is a second way to run the application: one container, a SQLite file in a volume, and no scheduler. | Proposal |
+| Deploy | A Docker image: one container that runs the server, with a SQLite file in a volume. The scheduler of the daily jobs is in the server (see `2026-12-09-in-process-scheduler-design.md`), thus the host must keep one server process in operation. | Proposal |
 
-**Why libSQL.** A serverless host does not keep a local SQLite file between requests. libSQL is SQLite with a network mode, thus the same code operates in development and in the deploy.
+**Why libSQL.** libSQL is SQLite with a network mode, thus the same code operates with a local file and with a hosted database.
 
 ### Structure of the source
 
@@ -536,7 +534,7 @@ src/
   connectors/   exchange connector interface, Kraken implementation
   providers/    price provider interface, Kraken implementation
   mcp/          tool declarations; one core call for each tool
-  app/          Next.js routes: pages, api/auth, api/mcp, api/jobs; globals.css
+  app/          Next.js routes: pages, api/auth, api/mcp; globals.css
   components/   UI components of STYLE.md
   lib/          Better Auth configuration, environment validation
 ```
@@ -565,7 +563,7 @@ A lint rule makes sure that `core/` does not import from `app/`, from `component
 | Isolation | For each tool and each action, a second user gets and changes no data of the first user. After the deletion of a user account, no record of that user stays. |
 | Sync | A second sync writes nothing. A run continues from the cursor. A run stops while a lock is active. An order with many fills gives one operation. An operation from an agent is adopted. An order in a different currency, or one that fails the validation, is skipped and counted. An error of the connector keeps the old cursor and adds a `Failed` item. |
 | Secrets | A stored key is not the plain text, and it decrypts to the original. A value does not decrypt in a different record. No tool result and no trace contains a key. |
-| Access | A call to the MCP route without a token gives a 401 status. A job route without the secret gives a 401 status. |
+| Access | A call to the MCP route without a token gives a 401 status. |
 | Full loop | One test. A test agent calls `add_operations`. Then the read functions of the pages give the position, the author, the mark, and the trace of the call. Then an undo removes the operation from the position. |
 
 **CI.** Each pull request runs the lint, the type check, the checks of `STYLE.md` section 16.7, and all the tests.

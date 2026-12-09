@@ -26,7 +26,6 @@ const schema = z.object({
   DATABASE_URL: z.string(),
   DATABASE_AUTH_TOKEN: z.string().optional(),
   ENCRYPTION_KEYS: z.string().refine(isKeyList),
-  CRON_SECRET: z.string().min(16),
   GITHUB_ALLOWLIST: z.string().optional().transform(toAllowlist),
 });
 
@@ -42,12 +41,11 @@ const EXPECTED: Record<Name, string> = {
   DATABASE_URL: "the libSQL URL of the database",
   DATABASE_AUTH_TOKEN: "the token of a remote database",
   ENCRYPTION_KEYS: "<version>:<base64 of 32 bytes>, with a comma between the keys and each version once",
-  CRON_SECRET: "a random text of 16 characters or more",
   GITHUB_ALLOWLIST: "GitHub user names, with a comma between them, or * for all users",
 };
 
 export function parseEnv(source: Record<string, string | undefined>): Env {
-  // An empty value, for example "CRON_SECRET=" in a .env file, is an absent value.
+  // An empty value, for example "DATABASE_AUTH_TOKEN=" in a .env file, is an absent value.
   const input: Partial<Record<Name, string>> = {};
   for (const name of Object.keys(schema.shape) as Name[]) {
     if (source[name] !== undefined && source[name] !== "") input[name] = source[name];

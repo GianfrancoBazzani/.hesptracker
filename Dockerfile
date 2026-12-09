@@ -23,7 +23,6 @@ RUN GITHUB_CLIENT_ID=build-github-client-id \
     BETTER_AUTH_URL=http://localhost:3000 \
     DATABASE_URL=file:/tmp/hesptracker-build.db \
     ENCRYPTION_KEYS=1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
-    CRON_SECRET=build-cron-secret-0123456789 \
     pnpm build
 
 ENV NODE_ENV=production

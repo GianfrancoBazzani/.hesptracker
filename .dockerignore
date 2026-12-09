@@ -14,5 +14,4 @@ node_modules
 
 # not necessary for the build
 .git
-.vercel
 .superpowers

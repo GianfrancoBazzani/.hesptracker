@@ -1,9 +1,5 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/mcp/route";
-import { GET } from "@/app/api/jobs/prices/route";
-import { GET as SYNC_GET } from "@/app/api/jobs/sync/route";
 import { deleteUserAccount, removeAgent } from "@/core";
 import { rawQuery } from "@/db/raw";
 import { getDeps } from "@/lib/deps";
@@ -180,52 +176,5 @@ describe("POST /api/mcp", () => {
     );
     expect(outcomes.filter((o) => o === "OK")).toHaveLength(60);
     expect(await rawQuery(deps.db, "SELECT COUNT(*) AS n FROM tool_call WHERE user_id = ?", [userId])).toEqual([{ n: 60 }]);
-  });
-});
-
-// A job route gives a 401 status without its secret (spec 10). The scheduler sends exactly
-// "Authorization: Bearer <CRON_SECRET>"; any other value is refused.
-describe("GET /api/jobs/prices", () => {
-  const url = "http://localhost/api/jobs/prices";
-  const call = (authorization?: string) =>
-    GET(new Request(url, authorization === undefined ? {} : { headers: { authorization } }));
-
-  it("refuses a request without the secret", async () => {
-    expect((await call()).status).toBe(401);
-    expect((await call("Bearer wrong")).status).toBe(401);
-    expect((await call(`Bearer ${process.env.CRON_SECRET}x`)).status).toBe(401); // a longer value
-    expect((await call(`bearer ${process.env.CRON_SECRET}`)).status).toBe(401); // the scheme is exact
-  });
-
-  it("runs the price update with the secret", async () => {
-    const ok = await call(`Bearer ${process.env.CRON_SECRET}`);
-    expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ updated: 0, failed: 0 });
-  });
-});
-
-// The sync job (plan 3, Task 6): the same secret, and the scheduler of Vercel calls it once a day.
-// No user of this file has a connection, thus the job calls no connector.
-describe("GET /api/jobs/sync", () => {
-  it("refuses a request without the secret, and runs the sync of all the connections with it", async () => {
-    expect((await SYNC_GET(new Request("http://localhost/api/jobs/sync"))).status).toBe(401);
-    expect(
-      (await SYNC_GET(new Request("http://localhost/api/jobs/sync", { headers: { authorization: "Bearer wrong" } }))).status,
-    ).toBe(401);
-    const ok = await SYNC_GET(
-      new Request("http://localhost/api/jobs/sync", { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }),
-    );
-    expect(ok.status).toBe(200);
-    expect(await ok.json()).toEqual({ runs: 0, failed: 0 });
-  });
-
-  it("is in the schedule of Vercel, with the price job", () => {
-    const config = JSON.parse(readFileSync(join(process.cwd(), "vercel.json"), "utf8")) as { crons: unknown[] };
-    expect(config.crons).toEqual(
-      expect.arrayContaining([
-        { path: "/api/jobs/prices", schedule: "0 3 * * *" },
-        { path: "/api/jobs/sync", schedule: "0 4 * * *" },
-      ]),
-    );
   });
 });

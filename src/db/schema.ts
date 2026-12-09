@@ -40,7 +40,7 @@ export const asset = sqliteTable(
   "asset",
   {
     id: text("id").primaryKey(),
-    source: text("source", { enum: ["KRAKEN", "MANUAL"] }).notNull(),
+    source: text("source", { enum: ["KRAKEN", "YAHOO", "MANUAL"] }).notNull(),
     symbol: text("symbol").notNull(),
     name: text("name").notNull(),
     assetClass: text("asset_class").notNull(),

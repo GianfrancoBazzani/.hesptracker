@@ -8,7 +8,7 @@ import { findProviderAsset, insertAssetIfAbsent } from "@/db/queries/asset";
 import { upsertPrices } from "@/db/queries/price";
 import { rawQuery } from "@/db/raw";
 import { createLogger } from "@/lib/log";
-import type { PriceProvider } from "@/providers/price-provider";
+import type { CurrentPrice, PriceProvider, PriceSource } from "@/providers/price-provider";
 import { createTempDb } from "./temp-db";
 
 const START = "2026-12-08T10:00:00.000Z";
@@ -16,25 +16,27 @@ const START = "2026-12-08T10:00:00.000Z";
 // The symbols that the fake knows at the start.
 const KNOWN_SYMBOLS = ["BTC", "ETH"];
 
-// A price provider in memory. It knows BTC and ETH in EUR and USD, each with the current price
-// "100" and no daily closes. The pairs are case-sensitive, as the core gives uppercase symbols.
-// As Kraken (R38), it searches the codes only, and the name of an asset is its code.
+// A price provider in memory. For KRAKEN it knows BTC and ETH in EUR and USD, each with the
+// current price "100" and no daily closes. For YAHOO it starts empty until a test adds pairs.
 export class FakePriceProvider implements PriceProvider {
-  readonly source = "KRAKEN" as const;
+  readonly source: PriceSource;
   // Each call, as text, for example "getCurrentPrice:BTC/EUR". A call that fails is also here.
   readonly calls: string[] = [];
-  private readonly prices = new Map<string, Amount>();
+  private readonly prices = new Map<string, { price: Amount; name?: string; assetClass?: string }>();
   private readonly closes = new Map<string, Record<string, Amount>>();
   private failure: "none" | "next" | "all" = "none";
 
-  constructor(private readonly now: () => Date = () => new Date()) {
-    for (const symbol of KNOWN_SYMBOLS)
-      for (const currency of ["EUR", "USD"]) this.current(symbol, currency, "100");
+  constructor(private readonly now: () => Date = () => new Date(), source: PriceSource = "KRAKEN") {
+    this.source = source;
+    if (source === "KRAKEN") {
+      for (const symbol of KNOWN_SYMBOLS)
+        for (const currency of ["EUR", "USD"]) this.current(symbol, currency, "100");
+    }
   }
 
   // Sets the current price of a pair; a new pair becomes known.
-  current(symbol: string, currency: string, price: Amount): void {
-    this.prices.set(`${symbol}/${currency}`, price);
+  current(symbol: string, currency: string, price: Amount, meta?: { name?: string; assetClass?: string }): void {
+    this.prices.set(`${symbol}/${currency}`, { price, name: meta?.name, assetClass: meta?.assetClass });
   }
 
   // Sets the daily closes of a pair, by day ("YYYY-MM-DD").
@@ -59,20 +61,30 @@ export class FakePriceProvider implements PriceProvider {
   async searchAssets(query: string, currency: string | null) {
     this.record(`searchAssets:${query}:${currency ?? "*"}`);
     const text = query.toLowerCase();
-    const symbols = new Set<string>();
-    for (const pair of this.prices.keys()) {
+    const found = new Map<string, { symbol: string; name: string; assetClass: string }>();
+    for (const [pair, info] of this.prices.entries()) {
       const [symbol, quote] = pair.split("/");
       if (currency !== null && quote !== currency) continue;
-      if (symbol.toLowerCase().includes(text)) symbols.add(symbol);
+      const name = info.name ?? symbol;
+      const assetClass = info.assetClass ?? (this.source === "KRAKEN" ? "CRYPTO" : "STOCK");
+      const matches =
+        this.source === "KRAKEN"
+          ? symbol.toLowerCase().includes(text)
+          : symbol.toLowerCase().includes(text) || name.toLowerCase().includes(text);
+      if (matches && !found.has(symbol)) found.set(symbol, { symbol, name, assetClass });
     }
-    return [...symbols].sort().map((symbol) => ({ symbol, name: symbol, assetClass: "CRYPTO" as const }));
+    return [...found.values()].sort((a, b) => (a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : 0));
   }
 
-  async getCurrentPrice(symbol: string, currency: string) {
+  async getCurrentPrice(symbol: string, currency: string): Promise<CurrentPrice | null> {
     const pair = `${symbol}/${currency}`;
     this.record(`getCurrentPrice:${pair}`);
-    const price = this.prices.get(pair);
-    return price === undefined ? null : { price, at: this.now().toISOString() };
+    const entry = this.prices.get(pair);
+    if (entry === undefined) return null;
+    const result: CurrentPrice = { price: entry.price, at: this.now().toISOString() };
+    if (entry.name !== undefined) result.name = entry.name;
+    if (entry.assetClass !== undefined) result.assetClass = entry.assetClass;
+    return result;
   }
 
   async getDailyPrices(symbol: string, currency: string, fromDay: string) {
@@ -95,7 +107,12 @@ export class FakePriceProvider implements PriceProvider {
   }
 }
 
-export type TestDeps = Deps & { clock: { set(iso: string): void }; prices: FakePriceProvider; logLines: string[] };
+export type TestDeps = Deps & {
+  clock: { set(iso: string): void };
+  prices: FakePriceProvider;
+  yahoo: FakePriceProvider;
+  logLines: string[];
+};
 
 // A new temporary SQLite file for each call, with the migrations and the seed. tests/setup.ts
 // deletes it after the last test of the file. The clock starts at 2026-12-08T10:00:00.000Z and
@@ -106,9 +123,13 @@ export async function makeTestDeps(): Promise<TestDeps> {
   let current = new Date(START);
   const now = () => new Date(current.getTime());
   const logLines: string[] = [];
+  const prices = new FakePriceProvider(now, "KRAKEN");
+  const yahoo = new FakePriceProvider(now, "YAHOO");
   return {
     db,
-    prices: new FakePriceProvider(now),
+    prices,
+    yahoo,
+    priceProviders: { KRAKEN: prices, YAHOO: yahoo },
     now,
     log: createLogger("test", (line) => logLines.push(line)),
     clock: {
@@ -185,14 +206,14 @@ export function makeAccount(deps: Deps, actor: Actor, platformName = "Kraken"): 
 // absent. fetchedAt default: one hour after the end of the day, thus a past day is complete.
 export async function seedPrice(
   deps: Deps,
-  input: { source: "KRAKEN"; symbol: string; currency: string; date: string; close: Amount; fetchedAt?: string },
+  input: { source: PriceSource; symbol: string; currency: string; date: string; close: Amount; fetchedAt?: string },
 ): Promise<void> {
   await insertAssetIfAbsent(deps.db, {
     id: randomUUID(),
     source: input.source,
     symbol: input.symbol,
     name: input.symbol,
-    assetClass: "CRYPTO",
+    assetClass: input.source === "KRAKEN" ? "CRYPTO" : "ETF",
     ownerUserId: null,
   });
   const asset = await findProviderAsset(deps.db, input.source, input.symbol);

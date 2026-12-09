@@ -4,6 +4,7 @@ import { listAccountRows } from "@/db/queries/account";
 import { findOperatedAsset, listActiveOperationsWithAsset } from "@/db/queries/operation";
 import { getLatestPriceRow, getPriceRow } from "@/db/queries/price";
 import { getSettingsRow } from "@/db/queries/settings";
+import { isPriceSource } from "@/providers/price-provider";
 import { listUnreviewedAgentAssetIds } from "./activity";
 import type { Actor } from "./actor";
 import { D, toAmount, type Amount, type Decimal } from "./decimal";
@@ -85,7 +86,7 @@ async function readPortfolio(deps: Deps, userId: string, extra: AssetView | null
     shown.push({ assetId: extra.id, quantity: "0", averageCost: "0", invested: "0", realized: "0", historyIncomplete: false, byAccount: [] });
   }
 
-  const open = shown.filter((s) => assets.get(s.assetId)!.source === "KRAKEN" && D(s.quantity).gt(0));
+  const open = shown.filter((s) => isPriceSource(assets.get(s.assetId)!.source) && D(s.quantity).gt(0));
   await updateIfStale(deps, userId, currency, open.map((s) => s.assetId));
 
   const now = deps.now();
@@ -207,8 +208,9 @@ async function valuePosition(
   view.unrealized = toAmount(marketValue.minus(D(state.invested)));
   valued.marketValue = marketValue;
 
-  // The change of the day needs the close of the current UTC day and the close of the day before.
-  const before = await getPriceRow(deps.db, asset.id, currency, dayBefore(today));
+  // The change of the day needs the close of the current UTC day and the most recent stored close
+  // before today (yesterday for 24/7 crypto, or the last trading day for stocks/ETFs on weekends/Mondays).
+  const before = await getLatestPriceRow(deps.db, asset.id, currency, dayBefore(today));
   if (latest.date !== today || before === null) return valued;
   const dayChange = quantity.times(D(latest.close).minus(D(before.close)));
   const dayBase = quantity.times(D(before.close));

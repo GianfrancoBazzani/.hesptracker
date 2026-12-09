@@ -15,9 +15,10 @@ import {
 } from "@/db/queries/operation";
 import { getPriceRow } from "@/db/queries/price";
 import { getSettingsRow, setBaseCurrencyIfNull } from "@/db/queries/settings";
+import { isPriceSource, type AssetSource } from "@/providers/price-provider";
 import { addActivity, type OperationChange, type OperationSnapshot } from "../activity";
 import type { Actor, AgentActor } from "../actor";
-import { findManualAsset, resolveKrakenAsset } from "../assets";
+import { findManualAsset, resolveProviderAsset } from "../assets";
 import type { Amount } from "../decimal";
 import type { Deps } from "../deps";
 import { CoreError } from "../errors";
@@ -48,7 +49,7 @@ export type { Issue } from "./validate";
 // One operation of a call (contract). Each amount is a decimal string; executedAt has its offset.
 export type OperationInput = {
   accountId: string;
-  asset: { source: "KRAKEN" | "MANUAL"; symbol: string; name?: string; assetClass?: string };
+  asset: { source: AssetSource; symbol: string; name?: string; assetClass?: string };
   type: "BUY" | "SELL";
   quantity: Amount;
   unitPrice: Amount;
@@ -176,25 +177,27 @@ export async function writeOperations(
   for (const issue of currencies.issues) fail(candidates.find((c) => c.index === issue.index)!, issue.code, issue.message);
   const valid = () => candidates.filter((c) => !c.failed);
 
-  // 3. The calls of the provider, before the transaction: the KRAKEN assets, then the daily prices
-  // that the checks need. A KRAKEN asset and its prices are global, thus they stay if the call
-  // writes nothing.
-  const krakenIds = new Map<string, string | null>();
-  for (const candidate of valid().filter((c) => c.op.asset.source === "KRAKEN")) {
-    const symbol = candidate.op.asset.symbol;
-    if (!krakenIds.has(symbol)) {
-      const resolved = await resolveKrakenAsset(deps, symbol, candidate.op.currency);
-      krakenIds.set(symbol, "id" in resolved ? resolved.id : null);
+  // 3. The calls of the providers, before the transaction: the global provider assets (KRAKEN,
+  // YAHOO), then the daily prices that the checks need. A provider asset and its prices are global,
+  // thus they stay if the call writes nothing.
+  const providerIds = new Map<string, string | null>();
+  for (const candidate of valid()) {
+    const { source, symbol } = candidate.op.asset;
+    if (!isPriceSource(source)) continue;
+    const key = `${source}:${symbol}`;
+    if (!providerIds.has(key)) {
+      const resolved = await resolveProviderAsset(deps, source, symbol, candidate.op.currency);
+      providerIds.set(key, "id" in resolved ? resolved.id : null);
     }
-    const assetId = krakenIds.get(symbol) ?? null;
+    const assetId = providerIds.get(key) ?? null;
     if (assetId === null)
-      fail(candidate, "UNKNOWN_SYMBOL", `The price provider does not know ${symbol} in ${candidate.op.currency}. Call search_assets to find the symbol.`);
+      fail(candidate, "UNKNOWN_SYMBOL", `The price provider ${source} does not know ${symbol} in ${candidate.op.currency}. Call search_assets to find the symbol.`);
     else candidate.assetId = assetId;
   }
   // The UTC days of the operations of each asset: the price check needs the close of each (R34).
   const daysOfAsset = new Map<string, string[]>();
   for (const candidate of valid()) {
-    if (candidate.op.asset.source !== "KRAKEN" || candidate.assetId === null) continue;
+    if (!isPriceSource(candidate.op.asset.source) || candidate.assetId === null) continue;
     const days = daysOfAsset.get(candidate.assetId) ?? [];
     days.push(utcDay(candidate.op.executedAt));
     daysOfAsset.set(candidate.assetId, days);
@@ -275,7 +278,7 @@ export async function writeOperations(
             code: "POSSIBLE_DUPLICATE",
             message: duplicateMessage(localDay(operation.executedAt, timeZone)),
           });
-        if (candidate.op.asset.source === "KRAKEN") {
+        if (isPriceSource(candidate.op.asset.source)) {
           const day = utcDay(operation.executedAt);
           const close = (await getPriceRow(tx, operation.assetId, candidate.op.currency, day))?.close;
           if (close !== undefined && isFarFromMarket(operation.unitPrice, close))

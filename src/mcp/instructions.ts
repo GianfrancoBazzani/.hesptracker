@@ -4,7 +4,7 @@ export const INSTRUCTIONS = `.hespTracker records the BUY and SELL operations of
 
 To record operations:
 1. Call get_context first. It gives the current date and time, the time zone, the base currency, the accounts, and your callsign.
-2. If you do not know the source and the symbol of an asset, call search_assets with its ticker, for example BTC for Bitcoin: Kraken lists tickers, not full names. If a search finds nothing, try the ticker before you write a MANUAL asset: a MANUAL asset has no price. If the user has no account on the platform, call create_account.
+2. If you do not know the source and the symbol of an asset, call search_assets with its ticker, for example BTC for Bitcoin (KRAKEN) or VOO for Vanguard S&P 500 ETF (YAHOO): Kraken lists crypto tickers, not full names, and Yahoo Finance lists stocks and ETFs. If a search finds nothing, try the ticker before you write a MANUAL asset: a MANUAL asset has no price. If the user has no account on the platform, call create_account.
 3. Call add_operations with the operations and a request id.
 4. Tell the user what the tracker wrote: the operations of the result, with the numbers that the tracker gives.
 

@@ -1,0 +1,25 @@
+{
+  "recordedAt": "2026-12-09T11:55:28.323Z",
+  "responses": {
+    "public-search-voo.json": {
+      "url": "https://query1.finance.yahoo.com/v1/finance/search?q=VOO&quotesCount=8&newsCount=0",
+      "status": 200
+    },
+    "public-search-btc.json": {
+      "url": "https://query1.finance.yahoo.com/v1/finance/search?q=BTC&quotesCount=8&newsCount=0",
+      "status": 200
+    },
+    "public-chart-voo-1d.json": {
+      "url": "https://query1.finance.yahoo.com/v8/finance/chart/VOO?interval=1d&range=1d",
+      "status": 200
+    },
+    "public-chart-gld-daily.json": {
+      "url": "https://query1.finance.yahoo.com/v8/finance/chart/GLD?interval=1d&period1=1796083200&period2=1796774400",
+      "status": 200
+    },
+    "public-chart-not-found.json": {
+      "url": "https://query1.finance.yahoo.com/v8/finance/chart/NOPE999999?interval=1d&range=1d",
+      "status": 404
+    }
+  }
+}
